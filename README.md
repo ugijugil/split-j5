@@ -58,11 +58,12 @@ dengan cara itu. Skrip mencopot versi lama, memasang yang baru, lalu mengembalik
 4. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan" (hanya pertama kali).
 
 J5 tetap mencoba membuka Android Auto dari kabel yang sama. Pada 20 detik pertama setelah HP dicolok atau Android Auto dihentikan,
-Peta J5 kembali ke depan sendiri, paling banyak enam kali. Izinnya ("tampil di atas aplikasi lain") diberikan oleh `pasang.sh`.
+Peta J5 kembali ke depan sendiri bila yang menutupinya Android Auto, paling banyak enam kali. Izinnya ("tampil di atas aplikasi
+lain" dan "akses penggunaan") diberikan oleh `pasang.sh`.
 
 Tombol Home J5 hanya menyembunyikan peta. Sambungan ke HP dijaga, karena memutusnya membuat J5 membuka Android Auto.
 
-**Memakai Android Auto:** ketuk ikon **Ke Android Auto** di menu J5. HP melepas USB sebentar, lalu J5 membuka Android Auto.
+**Memakai Android Auto:** ketuk ikon **Ke Android Auto** di layar utama J5 (aplikasi kecil, ikut terpasang oleh `pasang.sh`). HP melepas USB sebentar, lalu J5 membuka Android Auto.
 Untuk kembali, buka Peta J5. Bila HP dicabut dan dicolok lagi setelah lebih dari satu menit, Peta J5 yang terbuka.
 
 ### Lewat hotspot, tanpa kabel

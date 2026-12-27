@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 ADB="$(command -v adb || echo "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb")"
 j5() { "$ADB" -s "$1" "${@:2}"; }
 PKG=id.petaj5 DIR=/data/data/id.petaj5 KEEP=/data/local/tmp/peta-simpan.tar
-[ -f peta-j5.apk ] || { echo "Jalankan ./build.sh dulu"; exit 1; }
+[ -f peta-j5.apk ] && [ -f ke-android-auto.apk ] || { echo "Jalankan ./build.sh dulu"; exit 1; }
 read -r -p "Mobil parkir, posisi P, rem parkir aktif? (y/t) " ok
 [ "$ok" = y ] || exit 1
 
@@ -26,5 +26,7 @@ if [ "$saved" = 1 ]; then
     j5 "$1" shell "U=\$(stat -c %u $DIR); cd $DIR && tar xf $KEEP && chown -R \$U:\$U files && { [ ! -d shared_prefs ] || chown -R \$U:\$U shared_prefs; } && restorecon -R $DIR 2>/dev/null; rm -f $KEEP"
 fi
 # Supaya bisa kembali ke depan setelah tertutup Android Auto
-j5 "$1" shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
-echo "Selesai. Ikon Peta J5 ada di layar utama."
+j5 "$1" shell "appops set $PKG SYSTEM_ALERT_WINDOW allow; appops set $PKG GET_USAGE_STATS allow"
+# Hanya bila belum ada, supaya ikonnya tidak dihapus launcher
+j5 "$1" shell pm list packages "$PKG.auto" | tr -d '\r' | grep -qx "package:$PKG.auto" || j5 "$1" install ke-android-auto.apk
+echo "Selesai. Ikon Peta J5 dan Ke Android Auto ada di layar utama."

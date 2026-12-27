@@ -2,6 +2,8 @@ package id.petaj5;
 
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -42,10 +44,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private WifiManager.WifiLock wifi;
     private boolean surfaceReady;
     private int retry;
+    private static final String AUTO_UI = "com.citos.androidauto.ui";
     static MainActivity current;       // hanya disentuh di thread utama
     static long yieldAt = -YIELD_MS;  // saat pengguna memilih Android Auto
     private int returns;               // berapa kali kembali ke depan sejak HP dicolok
     private long rivalAt = -60_000;    // saat HP dicolok atau Android Auto dihentikan
+    private boolean plugged;           // HP baru dicolok dan peta belum pernah tampil sejak itu
     private final Runnable back = this::comeBack;
     private long lostAt = -60_000;     // saat gambar terputus; sesudahnya sambung ulang dicoba diam-diam sebentar
     private final Runnable reveal = () -> panel.setVisibility(View.VISIBLE);
@@ -128,6 +132,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override public void surfaceDestroyed(SurfaceHolder h) {
         surfaceReady = false;
+        plugged = false;
         lostAt = -60_000;
         panel.removeCallbacks(reveal);
         wifi.release();
@@ -170,20 +175,31 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (i == null || !UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(i.getAction())) return false;
         if (yielding() || UsbLink.find(this) == null) return false;
         // J5 mengganti mode USB untuk Android Auto, jadi satu colokan bisa terbaca beberapa kali.
-        if (SystemClock.elapsedRealtime() - rivalAt > 60_000) returns = 0;
+        if (SystemClock.elapsedRealtime() - rivalAt > 60_000) { returns = 0; plugged = true; }
         rivalAt = SystemClock.elapsedRealtime();
         return true;
     }
 
     /**
      * J5 membuka layar Android Auto saat HP dicolok, dan beberapa kali lagi setiap Android Auto di HP dihentikan.
-     * Hanya bila tertutup sesaat setelah salah satunya, aplikasi ini kembali ke depan. Selain itu pilihan pengguna dihormati.
+     * Hanya bila Android Auto menutupi sesaat setelah salah satunya, aplikasi ini kembali ke depan. Selain itu pilihan
+     * pengguna, misalnya tombol Home, dihormati.
      */
     private void comeBack() {
+        if (!plugged && !autoOnTop()) return;
         if (surfaceReady || returns >= MAX_RETURN || SystemClock.elapsedRealtime() - rivalAt > RIVAL_MS || !Settings.canDrawOverlays(this)) return;
         returns++;
         Log.i("PetaJ5", "kembali ke depan setelah Android Auto, ke-" + returns);
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+    }
+
+    private boolean autoOnTop() {
+        long now = System.currentTimeMillis();
+        UsageEvents all = getSystemService(UsageStatsManager.class).queryEvents(now - 60_000, now + 1000);
+        UsageEvents.Event e = new UsageEvents.Event();
+        String top = null;
+        while (all != null && all.getNextEvent(e)) if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) top = e.getPackageName();
+        return AUTO_UI.equals(top);
     }
 
     /** Memakai panel, bukan ui, karena stop() mengosongkan antrean ui. */
