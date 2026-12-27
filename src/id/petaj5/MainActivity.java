@@ -30,7 +30,7 @@ import android.widget.TextView;
 
 /** Layar penuh berisi Google Maps dari HP. Panel sambungan hanya tampil saat belum tersambung. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
-    private static final int MAX_RETRY = 10;
+    private static final int MAX_RETRY = 10, QUIET_MS = 4000;
     private static final String USB_OK = "id.petaj5.USB_OK";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView screen;
@@ -41,6 +41,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private WifiManager.WifiLock wifi;
     private boolean surfaceReady;
     private int retry;
+    private long lostAt = -60_000;     // saat gambar terputus; sesudahnya sambung ulang dicoba diam-diam sebentar
+    private final Runnable reveal = () -> panel.setVisibility(View.VISIBLE);
     private String asked;        // HP yang izin USB-nya sudah diminta, supaya tidak ditanya berulang
     private long openedAt = -60_000;   // HP tersambung ulang ke USB setelah port dibuka, jadi dibatasi waktu, bukan nama perangkat
     private boolean opening;
@@ -113,6 +115,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override public void surfaceDestroyed(SurfaceHolder h) {
         surfaceReady = false;
+        lostAt = -60_000;
+        panel.removeCallbacks(reveal);
         stop();
         wifi.release();
     }
@@ -173,8 +177,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Session s = session;
         session = null;
         if (s != null) s.close();
-        panel.setVisibility(View.VISIBLE);
+        if (!quiet()) reveal.run();
     }
+
+    /** Gambar terakhir dibiarkan paling lama 4 detik, supaya peta yang diam tidak dikira masih berjalan. */
+    private boolean quiet() { return SystemClock.elapsedRealtime() - lostAt < QUIET_MS; }
 
     private void connect() {
         stop();
@@ -190,14 +197,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                         on(() -> {
                             prefs().edit().putString("host", ip).apply();
                             retry = 0;
+                            lostAt = -60_000;
+                            panel.removeCallbacks(reveal);
                             panel.setVisibility(View.GONE);
                         });
                     }
                     @Override public void ended(String reason, boolean portClosed) {
                         on(() -> {
                             session = null;
-                            panel.setVisibility(View.VISIBLE);
                             status.setText(reason);
+                            // Misalnya saat kabel dicabut: Samsung me-restart ADB, jadi sambungan putus sesaat.
+                            if (panel.getVisibility() != View.VISIBLE) {
+                                if (!quiet()) { lostAt = SystemClock.elapsedRealtime(); panel.postDelayed(reveal, QUIET_MS); }
+                                ui.postDelayed(() -> { host.setText(Wire.target(ip, gateway())); connect(); }, 500);
+                                return;
+                            }
                             if (portClosed && openPort()) return;
                             // Hanya mencoba lagi bila pernah berhasil, dan tidak tanpa batas.
                             if (prefs().contains("host")) ui.postDelayed(MainActivity.this::again, 3000);

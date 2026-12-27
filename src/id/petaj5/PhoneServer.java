@@ -161,7 +161,7 @@ public final class PhoneServer {
         lastSeen = SystemClock.elapsedRealtime();
         thread("masukan", PhoneServer::readInput);
         thread("penjaga", PhoneServer::watchdog);
-        thread("maps", PhoneServer::keepMaps);
+        thread("maps", () -> keepMaps(shell));
         try {
             pocket = new Pocket(shell);
             thread("saku", pocket::loop);
@@ -271,7 +271,7 @@ public final class PhoneServer {
     }
 
     /** Konteks sistem yang mengaku sebagai com.android.shell, sesuai UID proses ini. */
-    private static Context shellContext() throws Exception {
+    static Context shellContext() throws Exception {
         Class<?> at = Class.forName("android.app.ActivityThread");
         Constructor<?> c = at.getDeclaredConstructor();
         c.setAccessible(true);
@@ -379,7 +379,7 @@ public final class PhoneServer {
      * Prototipe ini hanya untuk peta. Bila Maps tertutup, atau tautan membuka aplikasi lain (misalnya video)
      * di layar J5, Maps dibawa kembali ke depan.
      */
-    private static void keepMaps() throws Exception {
+    private static void keepMaps(Context shell) throws Exception {
         String component = null;
         for (String line : shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
                 "-c", "android.intent.category.LAUNCHER", MAPS).split("\n"))
@@ -396,10 +396,16 @@ public final class PhoneServer {
                 shell(cmd);
             }));
         } catch (Exception e) { Log.w(TAG, "tautan peta dari aplikasi lain tidak diteruskan", e); }
+        CarAudio audio = null;
+        try { audio = new CarAudio(shell); } catch (Exception e) { Log.w(TAG, "Bluetooth tidak bisa disambungkan otomatis", e); }
         boolean opened = false;
         long checked = -10_000;
         while (true) {
-            if (SystemClock.elapsedRealtime() - checked >= 10_000) { stopAuto(); checked = SystemClock.elapsedRealtime(); }
+            if (SystemClock.elapsedRealtime() - checked >= 10_000) {
+                stopAuto();
+                if (audio != null) try { audio.check(); } catch (Exception e) { Log.w(TAG, "suara", e); audio = null; }
+                checked = SystemClock.elapsedRealtime();
+            }
             String list = shell("cmd", "activity", "stack", "list"), top = Wire.topPackage(list, display);
             catcher.active = MAPS.equals(top);
             if (top == null || !ALLOWED.contains(top)) {

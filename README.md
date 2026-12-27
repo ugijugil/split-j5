@@ -17,6 +17,10 @@ dan suara Gemini terdengar dari speaker mobil.
 - Maps dibuka di layar virtual, jadi layar utama HP tetap bisa dipakai.
 - Aplikasi lain yang terbuka di layar J5 langsung diganti kembali oleh Maps. Ini mencegah video tampil saat mobil berjalan.
 
+- Selama Peta J5 terbuka, Android Auto di HP dihentikan. Kalau tidak, Maps hanya menampilkan daftar arah tanpa peta.
+  Setelah Peta J5 ditutup, Android Auto boleh tersambung lagi; mungkin kabelnya perlu dicolok ulang.
+- J5 memutus Bluetooth media selama Android Auto aktif. Peta J5 menyambungkannya lagi ke mobil yang terakhir tersambung,
+  kecuali HP sedang memakai headset lain.
 - Tautan peta yang dibuka di HP, misalnya hasil pencarian Gemini, diteruskan ke Maps di J5. Untuk itu, selama Peta J5
   tampil, Android memberi tahu aplikasi ini setiap kali ada aplikasi dibuka di HP. Selain tautan Maps, semuanya langsung
   diizinkan dan tidak dicatat.
@@ -33,6 +37,7 @@ dan suara Gemini terdengar dari speaker mobil.
 1. Buka Setelan > Tentang ponsel, lalu ketuk "Nomor build" tujuh kali.
 2. Buka Opsi developer, lalu aktifkan "USB debugging". Di Xiaomi/Redmi/POCO aktifkan juga "USB debugging (Security settings)", karena tanpa itu sentuhan ditolak.
    Di Samsung, matikan dulu "Pemblokir Otomatis" (Auto Blocker) bila menunya abu-abu.
+
 ## 2. Pasang di J5
 
 ```bash
@@ -53,14 +58,14 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 
 ### Setelah HP di-restart
 
-> Versi 0.5. Lulus uji dengan HP tiruan di komputer; **belum diuji di mobil**.
+> Sudah diuji di mobil dengan port yang ditutup manual. Belum diuji dengan restart HP sungguhan.
 
 Restart menutup port 5555 di HP. J5 membukanya lagi lewat kabel:
 
 1. Buka kunci HP, nyalakan hotspot, dan tunggu J5 tersambung.
 2. Colokkan HP ke port USB mobil, lalu buka **Peta J5**.
 3. Kalau J5 bertanya soal akses USB, ketuk **OK**. Kalau HP bertanya soal debugging, centang "Selalu izinkan" lalu ketuk "Izinkan".
-4. Setelah peta tampil, kabel boleh dicabut. Port tetap terbuka sampai HP di-restart lagi.
+4. Setelah peta tampil, kabel boleh dicabut. Di Samsung peta berhenti sekitar satu detik karena ADB ikut di-restart. Port tetap terbuka sampai HP di-restart lagi.
 
 Port USB mobil harus dalam mode biasa (host). Mengaktifkan ADB di J5 bisa mengubahnya; Gesture J5 1.5 ke atas memulihkannya.
 Kalau port USB mobil tidak bisa dipakai, buka port dari laptop:
