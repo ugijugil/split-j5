@@ -66,6 +66,8 @@ Tombol Home J5 hanya menyembunyikan peta. Sambungan ke HP dijaga, karena memutus
 **Memakai Android Auto:** ketuk ikon **Ke Android Auto** di layar utama J5 (aplikasi kecil, ikut terpasang oleh `pasang.sh`). HP melepas USB sebentar, lalu J5 membuka Android Auto.
 Untuk kembali, buka Peta J5. Bila HP dicabut dan dicolok lagi setelah lebih dari satu menit, Peta J5 yang terbuka.
 
+> Versi 0.11 sudah dicoba pengguna di mobil lewat kabel pada 27 Desember 2026: semua berhasil.
+
 ### Lewat hotspot, tanpa kabel
 
 1. Nyalakan hotspot HP (pilih 5 GHz bila J5 bisa menemukannya), lalu sambungkan Wi-Fi J5 ke hotspot itu.
