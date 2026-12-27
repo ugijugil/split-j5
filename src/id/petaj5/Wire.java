@@ -132,6 +132,9 @@ final class Wire {
         return -1;
     }
 
+    /** Jawaban penyedia CarConnection milik Android Auto; 2 = sedang tampil di layar mobil. */
+    static boolean projecting(String reply) { return reply.matches("(?s).*\\bCarConnectionState=2\\b.*"); }
+
     static boolean mapLink(String uri) { return uri.length() < 8192 && uri.matches("(?s)(https?|geo|google\\.navigation):.*"); }
 
     static boolean validHost(String s) {

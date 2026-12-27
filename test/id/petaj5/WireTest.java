@@ -55,6 +55,8 @@ public final class WireTest {
         check(Wire.taskElsewhere(list, "com.maps", 12) == 5 && Wire.taskElsewhere(list, "com.maps", 1) == -1 && Wire.taskElsewhere(list, "x.y", 1) == -1, "tugas di layar lain");
         check(Wire.mapLink("http://maps.google.com/maps?q=x") && Wire.mapLink("geo:0,0?q=x") && Wire.mapLink("google.navigation:q=x")
                 && !Wire.mapLink("content://a/b") && !Wire.mapLink("-n x"), "tautan peta");
+        check(Wire.projecting("Row: 0 CarConnectionState=2\n") && !Wire.projecting("Row: 0 CarConnectionState=0\n")
+                && !Wire.projecting("Row: 0 CarConnectionState=20\n") && !Wire.projecting("No result found.\n"), "Android Auto aktif");
         byte[] ping = Wire.ping(123456789012L);
         check(ping[0] == Wire.PING && java.nio.ByteBuffer.wrap(ping, 1, 8).getLong() == 123456789012L, "ping");
         auth();

@@ -23,6 +23,8 @@ final class Pocket {
     private static final String TAG = "PetaJ5";
     private final PowerManager pm;
     private final PowerManager.WakeLock lock;
+    private final Object power;
+    private Method displayInteractive;    // Android 14 ke atas
     private boolean pocket, stopped;
     private long since;
 
@@ -32,15 +34,29 @@ final class Pocket {
         for (Constructor<?> x : PowerManager.class.getDeclaredConstructors()) if (x.getParameterCount() == 4) c = x;
         if (c == null) throw new NoSuchMethodException("PowerManager");
         c.setAccessible(true);
-        pm = (PowerManager) c.newInstance(shell, service("power", "android.os.IPowerManager"),
+        power = service("power", "android.os.IPowerManager");
+        try { displayInteractive = power.getClass().getMethod("isDisplayInteractive", int.class); } catch (NoSuchMethodException ignored) { }
+        pm = (PowerManager) c.newInstance(shell, power,
                 service("thermalservice", "android.os.IThermalService"), new Handler(Looper.getMainLooper()));
         lock = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "petaj5:saku");
         lock.setReferenceCounted(false);
     }
 
+    /**
+     * Apakah layar utama HP bangun. PowerManager.isInteractive() tidak cukup: nilainya tetap benar selama ada grup layar lain
+     * yang hidup, misalnya milik Android Auto, padahal layar J5 sudah ikut tidur bersama layar utama.
+     */
+    private boolean awake() {
+        if (displayInteractive != null) try {
+            return (Boolean) displayInteractive.invoke(power, Display.DEFAULT_DISPLAY);
+        } catch (Exception e) { Log.w(TAG, "isDisplayInteractive", e); displayInteractive = null; }
+        return pm.isInteractive();
+    }
+
     void loop() {
+        Log.i(TAG, "keadaan layar utama dibaca " + (displayInteractive != null ? "per layar" : "secara umum"));
         while (true) {
-            if (!pm.isInteractive()) try { toggle(); } catch (Exception e) { Log.w(TAG, "mode saku", e); SystemClock.sleep(3000); }
+            if (!awake()) try { toggle(); } catch (Exception e) { Log.w(TAG, "mode saku", e); SystemClock.sleep(3000); }
             keepPanelOff();
             SystemClock.sleep(200);
         }
@@ -57,7 +73,7 @@ final class Pocket {
         }
         pocket = enter;
         PowerManager.class.getMethod("wakeUp", long.class, int.class, String.class).invoke(pm, SystemClock.uptimeMillis(), 2, "petaj5");
-        for (int i = 0; i < 20 && !pm.isInteractive(); i++) SystemClock.sleep(25);
+        for (int i = 0; i < 20 && !awake(); i++) SystemClock.sleep(25);
         since = SystemClock.elapsedRealtime();
         if (!enter) { panel(true); lock.release(); }
         Log.i(TAG, enter ? "HP terkunci, peta tetap jalan" : "panel HP dinyalakan");
@@ -66,7 +82,7 @@ final class Pocket {
     /** Proses bangun menyalakan panel lagi beberapa detik kemudian, jadi perintah mati diulang tiap 3 detik. */
     private synchronized void keepPanelOff() {
         long now = SystemClock.elapsedRealtime();
-        if (!pocket || now - since < 3000 || !pm.isInteractive()) return;
+        if (!pocket || now - since < 3000 || !awake()) return;
         since = now;
         panel(false);
     }

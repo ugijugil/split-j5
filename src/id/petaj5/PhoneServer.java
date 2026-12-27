@@ -43,6 +43,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Berjalan di HP lewat app_process sebagai pengguna "shell", bukan sebagai aplikasi terpasang.
@@ -52,7 +53,8 @@ import java.util.List;
  */
 @SuppressLint({"PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi", "DiscouragedPrivateApi"})
 public final class PhoneServer {
-    private static final String TAG = "PetaJ5", MAPS = "com.google.android.apps.maps";
+    private static final String TAG = "PetaJ5", MAPS = "com.google.android.apps.maps",
+            AUTO = "com.google.android.projection.gearhead";
     /** Dialog izin, masuk akun, pencarian suara, dan Gemini dipakai oleh Maps sendiri. */
     private static final List<String> ALLOWED = Arrays.asList(MAPS, "com.google.android.permissioncontroller",
             "com.android.permissioncontroller", "com.google.android.gms", "com.google.android.googlequicksearchbox",
@@ -61,6 +63,7 @@ public final class PhoneServer {
 
     private static DataOutputStream out;
     private static volatile Pocket pocket;
+    private static volatile boolean autoStopped;
     private static volatile long lastSeen;
     private static int display, width, height, fps, bitrate;
     private static InputStream in;
@@ -169,6 +172,8 @@ public final class PhoneServer {
     private static void quit() {
         Pocket p = pocket;
         if (p != null) p.stop();
+        // Tanpa ini Android Auto baru bisa tersambung sendiri lagi setelah dibuka manual (perintahnya ada sejak Android 15).
+        if (autoStopped) try { new ProcessBuilder("cmd", "package", "unstop", "--user", "0", AUTO).start().waitFor(2, TimeUnit.SECONDS); } catch (Exception ignored) { }
         Runtime.getRuntime().halt(0);
     }
 
@@ -392,7 +397,9 @@ public final class PhoneServer {
             }));
         } catch (Exception e) { Log.w(TAG, "tautan peta dari aplikasi lain tidak diteruskan", e); }
         boolean opened = false;
+        long checked = -10_000;
         while (true) {
+            if (SystemClock.elapsedRealtime() - checked >= 10_000) { stopAuto(); checked = SystemClock.elapsedRealtime(); }
             String list = shell("cmd", "activity", "stack", "list"), top = Wire.topPackage(list, display);
             catcher.active = MAPS.equals(top);
             if (top == null || !ALLOWED.contains(top)) {
@@ -415,6 +422,19 @@ public final class PhoneServer {
             }
             SystemClock.sleep(500);
         }
+    }
+
+    /**
+     * Selama Android Auto tampil di mobil, Maps di HP hanya menampilkan daftar arah tanpa peta. Jadi Android Auto
+     * dihentikan selama Peta J5 dipakai. Penyedianya hanya ditanya bila prosesnya hidup, karena bertanya akan menghidupkannya.
+     */
+    private static void stopAuto() throws IOException {
+        if (!shell("ps", "-A", "-o", "NAME").contains(AUTO)) return;
+        if (!Wire.projecting(shell("content", "query", "--uri", "content://androidx.car.app.connection", "--projection", "CarConnectionState"))) return;
+        shell("cmd", "activity", "force-stop", AUTO);
+        autoStopped = true;
+        Log.i(TAG, "Android Auto dihentikan supaya Maps menampilkan peta");
+        SystemClock.sleep(500);
     }
 
     private static String shell(String... cmd) throws IOException {
