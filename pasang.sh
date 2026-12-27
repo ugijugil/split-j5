@@ -1,0 +1,28 @@
+#!/bin/bash
+# Memasang atau memperbarui Peta J5 di head unit.   ./pasang.sh IP_MOBIL:5555
+# Launcher J5 menghapus ikon aplikasi yang diperbarui dengan "install -r" dan hanya menambah ikon untuk
+# aplikasi baru. Jadi aplikasi lama dicopot dulu; kunci izin HP dan setelannya disimpan lalu dikembalikan.
+set -euo pipefail
+cd "$(dirname "$0")"
+[ $# = 1 ] || { echo "Pakai: ./pasang.sh IP_MOBIL:5555"; exit 1; }
+ADB="$(command -v adb || echo "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb")"
+j5() { "$ADB" -s "$1" "${@:2}"; }
+PKG=id.petaj5 DIR=/data/data/id.petaj5 KEEP=/data/local/tmp/peta-simpan.tar
+[ -f peta-j5.apk ] || { echo "Jalankan ./build.sh dulu"; exit 1; }
+read -r -p "Mobil parkir, posisi P, rem parkir aktif? (y/t) " ok
+[ "$ok" = y ] || exit 1
+
+saved=0
+if j5 "$1" shell pm list packages "$PKG" | tr -d '\r' | grep -qx "package:$PKG"; then
+    if j5 "$1" shell "[ -f $DIR/files/adb.key ]"; then
+        j5 "$1" shell "am force-stop $PKG; umask 077; cd $DIR && tar cf $KEEP files/adb.key files/adb.pub \$([ -d shared_prefs ] && echo shared_prefs)"
+        [ "$(j5 "$1" shell "tar tf $KEEP | grep -c adb.key" | tr -d '\r')" = 1 ] || { echo "Kunci gagal disimpan; dibatalkan"; exit 1; }
+        saved=1
+    fi
+    j5 "$1" uninstall "$PKG"
+fi
+j5 "$1" install peta-j5.apk
+if [ "$saved" = 1 ]; then
+    j5 "$1" shell "U=\$(stat -c %u $DIR); cd $DIR && tar xf $KEEP && chown -R \$U:\$U files && { [ ! -d shared_prefs ] || chown -R \$U:\$U shared_prefs; } && restorecon -R $DIR 2>/dev/null; rm -f $KEEP"
+fi
+echo "Selesai. Ikon Peta J5 ada di layar utama."

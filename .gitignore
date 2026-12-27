@@ -1,0 +1,13 @@
+# Kunci tanda tangan APK: jangan pernah diunggah
+*.keystore
+*.jks
+
+# Hasil baca dari mobil pribadi
+hasil-*.txt
+
+# Hasil build
+build/
+*.apk
+*.idsig
+
+.DS_Store
