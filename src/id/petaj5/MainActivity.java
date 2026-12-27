@@ -14,7 +14,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -29,7 +31,7 @@ import android.widget.TextView;
 
 /** Layar penuh berisi Google Maps dari HP. Panel sambungan hanya tampil saat belum tersambung. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
-    private static final int MAX_RETRY = 10, QUIET_MS = 4000;
+    private static final int MAX_RETRY = 10, QUIET_MS = 4000, HOLD_MS = 20_000, RIVAL_MS = 20_000, MAX_RETURN = 6;
     private static final String USB_OK = "id.petaj5.USB_OK";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView screen;
@@ -40,13 +42,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private WifiManager.WifiLock wifi;
     private boolean surfaceReady;
     private int retry;
+    private long cableAt = -60_000;    // saat peta lewat kabel mulai tampil
+    private int returns;               // berapa kali kembali ke depan sejak HP dicolok
+    private long rivalAt = -60_000;    // saat HP dicolok atau Android Auto dihentikan
+    private final Runnable back = this::comeBack;
     private long lostAt = -60_000;     // saat gambar terputus; sesudahnya sambung ulang dicoba diam-diam sebentar
     private final Runnable reveal = () -> panel.setVisibility(View.VISIBLE);
     private String asked;        // HP yang izin USB-nya sudah diminta, supaya tidak ditanya berulang
     private long openedAt = -60_000;   // saat port jaringan dibuka lewat kabel
     private final BroadcastReceiver usb = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (panel.getVisibility() != View.VISIBLE) return;
+            if (attached(i)) comeBackSoon();
+            if (!surfaceReady || panel.getVisibility() != View.VISIBLE) return;
             retry = 0;
             connect();
         }
@@ -92,6 +99,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Button go = button("Sambungkan", () -> { retry = 0; connect(); });
         LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) go.getLayoutParams();
         p.topMargin = 32;
+        attached(getIntent());
         IntentFilter f = new IntentFilter(USB_OK);
         f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         registerReceiver(usb, f);
@@ -106,6 +114,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         wifi.acquire();
         if (first) {
             retry = 0;
+            stop();
             // Jaringan bisa berganti selama aplikasi di latar belakang.
             if (prefs().contains("host") || UsbLink.find(this) != null) { host.setText(Wire.target(prefs().getString("host", null), gateway())); connect(); } else status.setText("Colokkan HP ke port USB mobil, atau masukkan alamat IP HP.");
         }
@@ -115,8 +124,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surfaceReady = false;
         lostAt = -60_000;
         panel.removeCallbacks(reveal);
-        stop();
         wifi.release();
+        comeBackSoon();
+        if (session != null && SystemClock.elapsedRealtime() - cableAt < 60_000 && session.hide()) {
+            ui.postDelayed(this::stop, HOLD_MS);
+            return;
+        }
+        stop();
     }
 
     @Override public void onBackPressed() {
@@ -124,7 +138,41 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else super.onBackPressed();
     }
 
+    /** HP dicolok: sistem membuka aplikasi ini dan sekaligus memberi izin USB. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (!attached(i)) return;
+        if (surfaceReady && panel.getVisibility() == View.VISIBLE) { retry = 0; connect(); }
+    }
+
+    private boolean attached(Intent i) {
+        if (i == null || !UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(i.getAction())) return false;
+        // J5 mengganti mode USB untuk Android Auto, jadi satu colokan bisa terbaca beberapa kali.
+        if (SystemClock.elapsedRealtime() - rivalAt > 60_000) returns = 0;
+        rivalAt = SystemClock.elapsedRealtime();
+        return true;
+    }
+
+    /**
+     * J5 membuka layar Android Auto saat HP dicolok, dan beberapa kali lagi setiap Android Auto di HP dihentikan.
+     * Hanya bila tertutup sesaat setelah salah satunya, aplikasi ini kembali ke depan. Selain itu pilihan pengguna dihormati.
+     */
+    private void comeBack() {
+        if (surfaceReady || returns >= MAX_RETURN || SystemClock.elapsedRealtime() - rivalAt > RIVAL_MS || !Settings.canDrawOverlays(this)) return;
+        returns++;
+        Log.i("PetaJ5", "kembali ke depan setelah Android Auto, ke-" + returns);
+        startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+    }
+
+    /** Memakai panel, bukan ui, karena stop() mengosongkan antrean ui. */
+    private void comeBackSoon() {
+        panel.removeCallbacks(back);
+        panel.postDelayed(back, 1500);
+    }
+
     @Override protected void onDestroy() {
+        stop();
+        panel.removeCallbacks(back);
         unregisterReceiver(usb);
         super.onDestroy();
     }
@@ -174,8 +222,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Session s = me[0] = new Session(getApplicationContext(), ip, cable, screen.getHolder().getSurface(), screen.getWidth(), screen.getHeight(),
                 new Session.Listener() {
                     @Override public void status(String t) { on(() -> status.setText(t)); }
+                    @Override public void autoStopped() { on(() -> { rivalAt = SystemClock.elapsedRealtime(); comeBackSoon(); }); }
                     @Override public void playing() {
                         on(() -> {
+                            if (cable != null) cableAt = SystemClock.elapsedRealtime();
                             if (cable == null) prefs().edit().putString("host", ip).apply();
                             retry = 0;
                             lostAt = -60_000;
@@ -186,6 +236,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     @Override public void ended(String reason, boolean portOpened) {
                         on(() -> {
                             session = null;
+                            if (!surfaceReady) { stop(); return; }
                             status.setText(reason);
                             if (portOpened) openedAt = SystemClock.elapsedRealtime();
                             // Misalnya saat kabel dicabut: Samsung me-restart ADB, jadi sambungan putus sesaat.

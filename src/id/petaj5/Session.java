@@ -28,12 +28,16 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** Satu sambungan ke HP: mengirim PhoneServer, menampilkan gambarnya, dan meneruskan sentuhan. */
 final class Session {
     interface Listener {
         void status(String text);
         void playing();
+        /** Android Auto baru saja dihentikan di HP. */
+        void autoStopped();
         /** portOpened: port jaringan baru saja dibuka lewat kabel; sambungan berikutnya lewat jaringan. */
         void ended(String reason, boolean portOpened);
     }
@@ -49,7 +53,8 @@ final class Session {
     private final Listener listener;
     private final ArrayDeque<byte[]> queue = new ArrayDeque<>();
     private boolean lastIsMove;
-    private volatile boolean closed, playing;
+    private volatile boolean closed, playing, hidden;
+    private final CountDownLatch released = new CountDownLatch(1);
     private volatile AdbClient adb;
     private volatile String phoneError;
     private volatile Pipe video;
@@ -71,6 +76,16 @@ final class Session {
         closeVideo();
         synchronized (queue) { queue.notifyAll(); }
         try { main.join(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
+    /**
+     * Layar tertutup aplikasi lain: gambar dibuang, tetapi pengirim di HP tetap hidup supaya terus menahan Android Auto.
+     * Menunggu decoder berhenti, karena Surface segera dilepas sistem. Salah bila sesi harus ditutup saja.
+     */
+    boolean hide() {
+        if (!playing || closed) return false;
+        hidden = true;
+        try { return released.await(1, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
     }
 
     // ---- sentuhan ----
@@ -135,6 +150,8 @@ final class Session {
                 @Override public void frame(int kind, byte[] d) throws IOException {
                     if (kind == Wire.ERROR) { phoneError = new String(d, StandardCharsets.UTF_8); throw new IOException(phoneError); }
                     if (kind == Wire.PONG) { stats.rtt(System.nanoTime() - ByteBuffer.wrap(d).getLong()); return; }
+                    if (kind == Wire.AUTO) { listener.autoStopped(); return; }
+                    if (hidden) { if (released.getCount() > 0) { stopDecoder(); released.countDown(); } return; }
                     stats.bytes += d.length;
                     decode(kind, d);
                 }
@@ -298,7 +315,7 @@ final class Session {
         renderer = new Thread(() -> {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             try {
-                while (!closed) {
+                while (!closed && !hidden) {
                     int i = c.dequeueOutputBuffer(info, 100_000);
                     if (i < 0) continue;
                     // Bila beberapa gambar sudah siap, hanya yang terbaru yang ditampilkan.
@@ -315,7 +332,7 @@ final class Session {
                     if (!playing) { playing = true; listener.playing(); }
                 }
             } catch (IllegalStateException e) {
-                if (!closed) { Log.w(TAG, "decoder", e); closeVideo(); }
+                if (!closed && !hidden) { Log.w(TAG, "decoder", e); closeVideo(); }
             }
         }, "gambar");
         renderer.start();

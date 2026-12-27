@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  */
 final class Wire {
     static final int MAGIC = 0x4a355031;                       // "J5P1"
-    static final int DATA = 0, CONFIG = 1, ERROR = 2, PONG = 3;  // jenis frame dari HP
+    static final int DATA = 0, CONFIG = 1, ERROR = 2, PONG = 3, AUTO = 4;  // jenis frame dari HP
     static final int TOUCH = 1, BACK = 2, PING = 3;            // jenis pesan dari J5
     static final int MAX_FRAME = 8 * 1024 * 1024, MAX_FINGERS = 10, TOKEN = 16;
 

@@ -399,12 +399,14 @@ public final class PhoneServer {
         CarAudio audio = null;
         try { audio = new CarAudio(shell); } catch (Exception e) { Log.w(TAG, "Bluetooth tidak bisa disambungkan otomatis", e); }
         boolean opened = false;
-        long checked = -10_000;
+        long checked = -10_000, listened = -10_000, start = SystemClock.elapsedRealtime();
         while (true) {
-            if (SystemClock.elapsedRealtime() - checked >= 10_000) {
-                stopAuto();
+            long now = SystemClock.elapsedRealtime();
+            // Pada menit pertama setelah HP dicolok, J5 beberapa kali mencoba membuka Android Auto.
+            if (now - checked >= (now - start < 60_000 ? 1000 : 10_000)) { stopAuto(); checked = now; }
+            if (now - listened >= 10_000) {
                 if (audio != null) try { audio.check(); } catch (Exception e) { Log.w(TAG, "suara", e); audio = null; }
-                checked = SystemClock.elapsedRealtime();
+                listened = now;
             }
             String list = shell("cmd", "activity", "stack", "list"), top = Wire.topPackage(list, display);
             catcher.active = MAPS.equals(top);
@@ -439,6 +441,7 @@ public final class PhoneServer {
         if (!Wire.projecting(shell("content", "query", "--uri", "content://androidx.car.app.connection", "--projection", "CarConnectionState"))) return;
         shell("cmd", "activity", "force-stop", AUTO);
         autoStopped = true;
+        send(Wire.AUTO, new byte[]{1});
         Log.i(TAG, "Android Auto dihentikan supaya Maps menampilkan peta");
         SystemClock.sleep(500);
     }

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="id.petaj5" android:versionCode="8" android:versionName="0.8">
+    package="id.petaj5" android:versionCode="9" android:versionName="0.9">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="31" />
     <!-- INTERNET untuk ADB ke HP di jaringan yang sama; WIFI_STATE untuk menebak alamat hotspot HP. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Untuk kembali ke depan setelah tertutup Android Auto; diberikan oleh pasang.sh. Tidak ada jendela melayang. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <application android:label="Peta J5" android:icon="@drawable/ic_app"
         android:allowBackup="false" android:theme="@style/App">
@@ -16,6 +18,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Terbuka otomatis saat HP dicolok, setelah pengguna memilih "Selalu" di J5 -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/hp_adb" />
         </activity>
     </application>
 </manifest>

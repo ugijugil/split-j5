@@ -25,4 +25,6 @@ j5 "$1" install peta-j5.apk
 if [ "$saved" = 1 ]; then
     j5 "$1" shell "U=\$(stat -c %u $DIR); cd $DIR && tar xf $KEEP && chown -R \$U:\$U files && { [ ! -d shared_prefs ] || chown -R \$U:\$U shared_prefs; } && restorecon -R $DIR 2>/dev/null; rm -f $KEEP"
 fi
+# Supaya bisa kembali ke depan setelah tertutup Android Auto
+j5 "$1" shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
 echo "Selesai. Ikon Peta J5 ada di layar utama."
