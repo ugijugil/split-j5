@@ -1,6 +1,7 @@
 package id.petaj5;
 
 import android.content.Context;
+import android.hardware.usb.UsbDevice;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
 import android.util.Log;
@@ -27,23 +28,22 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 /** Satu sambungan ke HP: mengirim PhoneServer, menampilkan gambarnya, dan meneruskan sentuhan. */
 final class Session {
     interface Listener {
         void status(String text);
         void playing();
-        /** portClosed: HP menolak port ADB, misalnya karena baru di-restart. */
-        void ended(String reason, boolean portClosed);
+        /** portOpened: port jaringan baru saja dibuka lewat kabel; sambungan berikutnya lewat jaringan. */
+        void ended(String reason, boolean portOpened);
     }
 
     private static final String TAG = "PetaJ5", REMOTE = "/data/local/tmp/peta-j5.apk";
-    private static final int PORT = 5555, DPI = 320, FPS = 60, BITRATE = 4_000_000, IDLE_MS = 6000;
+    private static final int PORT = 5555, DPI = 320, FPS = 60, BITRATE = 4_000_000, BITRATE_USB = 8_000_000, IDLE_MS = 6000;
 
     private final Context ctx;
     private final String host;
+    private final UsbDevice usb;      // null = lewat jaringan
     private final Surface surface;
     private final int width, height;
     private final Listener listener;
@@ -52,12 +52,12 @@ final class Session {
     private volatile boolean closed, playing;
     private volatile AdbClient adb;
     private volatile String phoneError;
-    private volatile Socket video;
+    private volatile Pipe video;
     private MediaCodec codec;
     private Thread main, renderer;
 
-    Session(Context ctx, String host, Surface surface, int width, int height, Listener listener) {
-        this.ctx = ctx; this.host = host; this.surface = surface;
+    Session(Context ctx, String host, UsbDevice usb, Surface surface, int width, int height, Listener listener) {
+        this.ctx = ctx; this.host = host; this.usb = usb; this.surface = surface;
         this.width = width; this.height = height; this.listener = listener;
     }
 
@@ -96,7 +96,7 @@ final class Session {
         }
     }
 
-    private void writeLoop(OutputStream out) {
+    private void writeLoop(Pipe out) {
         long pinged = 0;
         try {
             while (!closed) {
@@ -116,17 +116,20 @@ final class Session {
 
     private void run() {
         String reason;
-        boolean portClosed = false;
+        boolean portOpened = false;
         try {
             KeyPair key = key(ctx);
-            listener.status("Menyambung ke HP " + host + "…");
-            push(key);
+            listener.status(usb != null ? "Menyambung ke HP lewat kabel…" : "Menyambung ke HP " + host + "…");
+            AdbClient a = open(key);
+            if (usb != null && openPort(a)) {
+                portOpened = true;
+                throw new IOException("port HP dibuka");
+            }
+            push(a);
             if (closed) return;
             listener.status("Membuka Google Maps…");
-            AdbClient a = open(key);
-            Socket v = connectVideo(a);
-            OutputStream vo = v.getOutputStream();
-            new Thread(() -> writeLoop(vo), "kirim").start();
+            Pipe v = connectVideo(a);
+            new Thread(() -> writeLoop(v), "kirim").start();
             Wire.Parser p = new Wire.Parser(new Wire.Frames() {
                 @Override public void size(int w, int h) throws IOException { if (w > 0) startDecoder(w, h); }
                 @Override public void frame(int kind, byte[] d) throws IOException {
@@ -136,18 +139,15 @@ final class Session {
                     decode(kind, d);
                 }
             });
-            InputStream vi = v.getInputStream();
-            byte[] buf = new byte[64 * 1024];
-            for (int n; (n = vi.read(buf)) >= 0; ) p.feed(Arrays.copyOf(buf, n));
+            for (byte[] b; (b = v.read()) != null; ) p.feed(b);
             reason = "HP menghentikan pengiriman layar";
         } catch (ConnectException | NoRouteToHostException e) {
-            portClosed = !playing;
-            reason = "HP tidak menerima sambungan. Periksa hotspot dan alamat IP.\nKalau HP baru di-restart, colokkan ke port USB mobil.";
+            reason = "HP tidak menerima sambungan. Periksa hotspot dan alamat IP.\nAtau colokkan HP ke port USB mobil, tanpa hotspot.";
         } catch (SocketTimeoutException e) {
             reason = playing ? "Sambungan ke HP terputus" : "HP tidak menjawab. Periksa alamat IP dan izin debugging di layar HP.";
         } catch (Exception e) {
-            Log.w(TAG, "sesi", e);
-            reason = phoneError != null ? phoneError : playing ? "Sambungan ke HP terputus" : "Gagal: " + e.getMessage();
+            if (!portOpened) Log.w(TAG, "sesi", e);
+            reason = portOpened ? "Port HP sudah dibuka lewat kabel. Menyambung lewat jaringan…" : phoneError != null ? phoneError : playing ? "Sambungan ke HP terputus" : "Gagal: " + e.getMessage();
         } finally {
             boolean me = closed;
             closed = true;
@@ -157,44 +157,63 @@ final class Session {
             stopDecoder();
             closed = me;
         }
-        if (!closed) { closed = true; listener.ended(reason, portClosed); }
+        if (!closed) { closed = true; listener.ended(reason, portOpened); }
     }
 
-    /** Menjalankan pengirim lewat ADB, lalu membuka sambungan TCP langsung dengan token yang diberikannya. */
-    private Socket connectVideo(AdbClient a) throws Exception {
+    /** Jalur gambar dan sentuhan: TCP langsung di jaringan, atau satu aliran ADB lewat kabel. */
+    private interface Pipe { byte[] read() throws IOException; void write(byte[] b) throws IOException; void close(); }
+
+    private Pipe pipe(AdbClient a, int port) throws IOException {
+        if (usb != null) {
+            AdbClient.Stream s = a.open("tcp:" + port);
+            return new Pipe() {
+                @Override public byte[] read() throws IOException { return s.read(IDLE_MS); }
+                @Override public void write(byte[] b) throws IOException { s.write(b, 0, b.length); }
+                @Override public void close() { s.close(); }
+            };
+        }
+        // Tidak lewat ADB, karena ADB menunggu balasan untuk setiap paket, sehingga lambat di Wi-Fi.
+        Socket v = new Socket();
+        v.setTcpNoDelay(true);
+        v.setSoTimeout(IDLE_MS);
+        v.connect(new InetSocketAddress(host, port), 5000);
+        InputStream in = v.getInputStream();
+        OutputStream out = v.getOutputStream();
+        byte[] buf = new byte[64 * 1024];
+        return new Pipe() {
+            @Override public byte[] read() throws IOException { int n = in.read(buf); return n < 0 ? null : Arrays.copyOf(buf, n); }
+            @Override public void write(byte[] b) throws IOException { out.write(b); }
+            @Override public void close() { try { v.close(); } catch (IOException ignored) { } }
+        };
+    }
+
+    /** Menjalankan pengirim lewat ADB, lalu membuka jalur gambar dengan token yang diberikannya. */
+    private Pipe connectVideo(AdbClient a) throws Exception {
+        AdbClient.Stream s = a.open("exec:export CLASSPATH=" + REMOTE + "; exec app_process / id.petaj5.PhoneServer " + width + " " + height + " " + DPI
+                + " " + FPS + " " + (usb != null ? BITRATE_USB : BITRATE) + " 2>/dev/null");
         ByteArrayOutputStream hello = new ByteArrayOutputStream();
-        CountDownLatch ready = new CountDownLatch(1);
         int size = 8 + Wire.TOKEN;
-        new Thread(() -> {
-            try {
-                a.exec("export CLASSPATH=" + REMOTE + "; exec app_process / id.petaj5.PhoneServer " + width + " " + height + " " + DPI
-                        + " " + FPS + " " + BITRATE + " 2>/dev/null", 0, b -> {
-                    synchronized (hello) { hello.write(b); if (hello.size() >= size && ByteBuffer.wrap(hello.toByteArray()).getInt(4) != 0) ready.countDown(); }
-                });
-            } catch (IOException e) { Log.i(TAG, "adb: " + e.getMessage()); }
-            ready.countDown();
-            if (video != null) closeVideo();
-        }, "adb").start();
-        if (!ready.await(10, TimeUnit.SECONDS)) throw new SocketTimeoutException();
-        byte[] h;
-        synchronized (hello) { h = hello.toByteArray(); }
+        for (byte[] b; (hello.size() < size || ByteBuffer.wrap(hello.toByteArray()).getInt(4) == 0) && (b = s.read(10_000)) != null; ) hello.write(b);
+        byte[] h = hello.toByteArray();
         ByteBuffer b = ByteBuffer.wrap(h);
         if (h.length < size || b.getInt() != Wire.MAGIC) throw new IOException("HP tidak menjalankan pengirim layar");
         int port = b.getInt();
         if (port == 0) { phoneError = new String(h, size, h.length - size, StandardCharsets.UTF_8); throw new IOException(phoneError); }
-        Socket v = new Socket();
+        Pipe v = pipe(a, port);
         video = v;
-        v.setTcpNoDelay(true);
-        v.setSoTimeout(IDLE_MS);
-        v.connect(new InetSocketAddress(host, port), 5000);
         if (closed) { v.close(); throw new IOException("dibatalkan"); }
-        v.getOutputStream().write(h, 8, Wire.TOKEN);
+        // Pengirim di HP berhenti = jalur gambar ditutup.
+        new Thread(() -> {
+            try { while (s.read(0) != null) { } } catch (IOException e) { Log.i(TAG, "adb: " + e.getMessage()); }
+            v.close();
+        }, "adb").start();
+        v.write(Arrays.copyOfRange(h, 8, size));
         return v;
     }
 
     private void closeVideo() {
-        Socket v = video;
-        if (v != null) try { v.close(); } catch (IOException ignored) { }
+        Pipe v = video;
+        if (v != null) v.close();
     }
 
     /** Ringkasan tiap 5 detik di logcat, untuk mencari sumber jeda. */
@@ -218,34 +237,35 @@ final class Session {
     private final Stats stats = new Stats();
 
     private AdbClient open(KeyPair key) throws Exception {
-        AdbClient a = new AdbClient(host, PORT, 5000);
+        AdbClient a = usb != null ? new AdbClient(new UsbLink(ctx, usb), 5000, false) : new AdbClient(host, PORT, 5000);
         adb = a;
         if (closed) { a.close(); throw new IOException("dibatalkan"); }
-        a.connect(key, "petaj5@headunit", () -> listener.status("Ketuk “Izinkan” di layar HP, centang “Selalu izinkan”."));
+        a.connect(key, "petaj5@headunit", () -> listener.status("Buka kunci HP, centang “Selalu izinkan”, lalu ketuk “Izinkan”."));
         return a;
     }
 
     /** Menyalin APK ini ke folder sementara HP; PhoneServer dijalankan dari sana, tanpa pemasangan. */
-    private void push(KeyPair key) throws Exception {
+    private void push(AdbClient a) throws Exception {
         byte[] apk = Files.readAllBytes(new File(ctx.getPackageCodePath()).toPath());
-        AdbClient a = open(key);
+        AdbClient.Stream s = a.open("exec:head -c " + apk.length + " > " + REMOTE + " && wc -c < " + REMOTE);
+        s.write(apk, 0, apk.length);
         StringBuilder reply = new StringBuilder();
-        Thread w = new Thread(() -> { try { a.write(apk); } catch (IOException e) { Log.w(TAG, "salin", e); } }, "salin");
-        w.start();
-        a.exec("head -c " + apk.length + " > " + REMOTE + " && wc -c < " + REMOTE, 10_000,
-                b -> reply.append(new String(b, StandardCharsets.UTF_8)));
-        a.close();
+        for (byte[] b; (b = s.read(10_000)) != null; ) reply.append(new String(b, StandardCharsets.UTF_8));
+        s.close();
         if (!reply.toString().trim().equals(String.valueOf(apk.length))) throw new IOException("penyalinan ke HP gagal " + reply);
     }
 
-    /** Meminta HP di ujung kabel membuka port ADB jaringan, seperti "adb tcpip 5555". */
-    static void openPort(Context ctx, AdbClient.Link link, Runnable onPrompt) throws Exception {
-        AdbClient a = new AdbClient(link, 5000, false);
-        try {
-            a.connect(key(ctx), "petaj5@headunit", onPrompt);
-            // adbd langsung memulai ulang dirinya, jadi balasannya bisa terpotong. Hasilnya dibuktikan oleh sambungan berikutnya.
-            try { Log.i(TAG, "usb: " + a.service("tcpip:" + PORT).trim()); } catch (IOException e) { Log.i(TAG, "usb: " + e.getMessage()); }
-        } finally { a.close(); }
+    /**
+     * Bila J5 dan HP sudah satu jaringan tetapi port ADB tertutup (HP baru di-restart), port dibuka lewat kabel supaya kabel
+     * boleh dicabut. Tanpa hotspot port dibiarkan tertutup, karena kabel sudah cukup.
+     */
+    private boolean openPort(AdbClient a) throws IOException {
+        String[] r = a.service("exec:getprop service.adb.tcp.port; ip -4 -o addr").split("\n", 2);
+        if (r.length < 2 || r[0].trim().equals(String.valueOf(PORT)) || !Wire.owns(r[1], host)) return false;
+        listener.status("Membuka port HP lewat kabel…");
+        // adbd langsung memulai ulang dirinya, jadi balasannya bisa terpotong. Hasilnya dibuktikan oleh sambungan berikutnya.
+        try { Log.i(TAG, "usb: " + a.service("tcpip:" + PORT).trim()); } catch (IOException e) { Log.i(TAG, "usb: " + e.getMessage()); }
+        return true;
     }
 
     private static synchronized KeyPair key(Context ctx) throws Exception {

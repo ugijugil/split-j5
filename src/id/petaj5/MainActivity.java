@@ -15,7 +15,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.InputType;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -44,11 +43,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private long lostAt = -60_000;     // saat gambar terputus; sesudahnya sambung ulang dicoba diam-diam sebentar
     private final Runnable reveal = () -> panel.setVisibility(View.VISIBLE);
     private String asked;        // HP yang izin USB-nya sudah diminta, supaya tidak ditanya berulang
-    private long openedAt = -60_000;   // HP tersambung ulang ke USB setelah port dibuka, jadi dibatasi waktu, bukan nama perangkat
-    private boolean opening;
+    private long openedAt = -60_000;   // saat port jaringan dibuka lewat kabel
     private final BroadcastReceiver usb = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (panel.getVisibility() != View.VISIBLE || opening || !prefs().contains("host")) return;
+            if (panel.getVisibility() != View.VISIBLE) return;
             retry = 0;
             connect();
         }
@@ -109,7 +107,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (first) {
             retry = 0;
             // Jaringan bisa berganti selama aplikasi di latar belakang.
-            if (prefs().contains("host")) { host.setText(Wire.target(prefs().getString("host", null), gateway())); connect(); } else status.setText("Masukkan alamat IP HP, lalu sambungkan.");
+            if (prefs().contains("host") || UsbLink.find(this) != null) { host.setText(Wire.target(prefs().getString("host", null), gateway())); connect(); } else status.setText("Colokkan HP ke port USB mobil, atau masukkan alamat IP HP.");
         }
     }
 
@@ -131,40 +129,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onDestroy();
     }
 
-    /** Bila HP tercolok ke mobil, membuka port 5555 lewat kabel. Benar bila sedang dikerjakan atau menunggu pengguna. */
-    private boolean openPort() {
+    /** HP di ujung kabel yang boleh dipakai sekarang, atau null. */
+    private UsbDevice cable() {
         UsbDevice d = UsbLink.find(this);
-        if (opening) return true;
-        if (d == null) return false;
-        if (SystemClock.elapsedRealtime() - openedAt < 60_000) {
-            status.setText("Port HP sudah dibuka lewat kabel, tetapi alamat IP tidak menjawab. Periksa hotspot dan alamat IP.");
-            return false;
-        }
-        String name = d.getDeviceName();
+        // Setelah port dibuka, sambungan lewat jaringan didahulukan supaya kabel boleh dicabut.
+        return d != null && getSystemService(UsbManager.class).hasPermission(d) && SystemClock.elapsedRealtime() - openedAt > 60_000 ? d : null;
+    }
+
+    /** Meminta izin memakai HP yang tercolok. Hanya sekali tiap colokan. */
+    private boolean askCable() {
+        UsbDevice d = UsbLink.find(this);
         UsbManager m = getSystemService(UsbManager.class);
-        if (!m.hasPermission(d)) {
-            if (name.equals(asked)) { status.setText("J5 belum diizinkan memakai USB. Cabut dan colokkan lagi HP, lalu ketuk OK."); return true; }
-            asked = name;
-            status.setText("Ketuk OK di layar J5 supaya port HP bisa dibuka lewat kabel.");
-            m.requestPermission(d, PendingIntent.getBroadcast(this, 0, new Intent(USB_OK).setPackage(getPackageName()), PendingIntent.FLAG_MUTABLE));
-            return true;
-        }
-        opening = true;
-        status.setText("Membuka port HP lewat kabel…");
-        new Thread(() -> {
-            String error = null;
-            try {
-                Session.openPort(getApplicationContext(), new UsbLink(this, d),
-                        () -> runOnUiThread(() -> status.setText("Buka kunci HP, centang “Selalu izinkan”, lalu ketuk “Izinkan”.")));
-            } catch (Exception e) { Log.w("PetaJ5", "usb", e); error = e.getMessage(); }
-            String err = error;
-            runOnUiThread(() -> {
-                opening = false;
-                if (err == null) openedAt = SystemClock.elapsedRealtime();
-                else status.setText("Gagal lewat kabel: " + err);
-                if (surfaceReady && session == null) ui.postDelayed(this::again, 2000);
-            });
-        }, "usb").start();
+        if (d == null || m.hasPermission(d) || d.getDeviceName().equals(asked) || SystemClock.elapsedRealtime() - openedAt < 60_000) return false;
+        asked = d.getDeviceName();
+        status.setText("Ketuk OK di layar J5 supaya HP bisa dipakai lewat kabel.");
+        m.requestPermission(d, PendingIntent.getBroadcast(this, 0, new Intent(USB_OK).setPackage(getPackageName()), PendingIntent.FLAG_MUTABLE));
         return true;
     }
 
@@ -186,35 +165,38 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void connect() {
         stop();
         String ip = host.getText().toString().trim();
-        if (!Wire.validHost(ip)) { status.setText("Alamat IP tidak valid"); return; }
+        UsbDevice cable = cable();
+        if (cable == null && !Wire.validHost(ip)) {
+            if (askCable()) return; status.setText("Alamat IP tidak valid"); return; }
         if (!surfaceReady) return;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(host.getWindowToken(), 0);
         Session[] me = new Session[1];
-        Session s = me[0] = new Session(getApplicationContext(), ip, screen.getHolder().getSurface(), screen.getWidth(), screen.getHeight(),
+        Session s = me[0] = new Session(getApplicationContext(), ip, cable, screen.getHolder().getSurface(), screen.getWidth(), screen.getHeight(),
                 new Session.Listener() {
                     @Override public void status(String t) { on(() -> status.setText(t)); }
                     @Override public void playing() {
                         on(() -> {
-                            prefs().edit().putString("host", ip).apply();
+                            if (cable == null) prefs().edit().putString("host", ip).apply();
                             retry = 0;
                             lostAt = -60_000;
                             panel.removeCallbacks(reveal);
                             panel.setVisibility(View.GONE);
                         });
                     }
-                    @Override public void ended(String reason, boolean portClosed) {
+                    @Override public void ended(String reason, boolean portOpened) {
                         on(() -> {
                             session = null;
                             status.setText(reason);
+                            if (portOpened) openedAt = SystemClock.elapsedRealtime();
                             // Misalnya saat kabel dicabut: Samsung me-restart ADB, jadi sambungan putus sesaat.
                             if (panel.getVisibility() != View.VISIBLE) {
                                 if (!quiet()) { lostAt = SystemClock.elapsedRealtime(); panel.postDelayed(reveal, QUIET_MS); }
                                 ui.postDelayed(() -> { host.setText(Wire.target(ip, gateway())); connect(); }, 500);
                                 return;
                             }
-                            if (portClosed && openPort()) return;
+                            if (cable == null && askCable()) return;
                             // Hanya mencoba lagi bila pernah berhasil, dan tidak tanpa batas.
-                            if (prefs().contains("host")) ui.postDelayed(MainActivity.this::again, 3000);
+                            if (prefs().contains("host") || UsbLink.find(MainActivity.this) != null) ui.postDelayed(MainActivity.this::again, 3000);
                         });
                     }
                     private void on(Runnable r) { runOnUiThread(() -> { if (session == me[0]) r.run(); }); }

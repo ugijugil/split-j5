@@ -1,8 +1,9 @@
-// Dari OpenLinko (c) 2026 GodrezJr2, lisensi MIT; lihat LICENSE-openlinko.txt. Diubah: nama paket, Base64, aliran dua arah (exec), dan sambungan USB (Link).
+// Dari OpenLinko (c) 2026 GodrezJr2, lisensi MIT; lihat LICENSE-openlinko.txt. Diubah: nama paket, Base64, beberapa aliran dua arah (Stream), dan sambungan USB (Link).
 package id.petaj5;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,13 +11,19 @@ import java.io.OutputStream;
 import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 import javax.crypto.Cipher;
 
@@ -69,6 +76,8 @@ final class AdbClient {
     }
 
     void close() {
+        // Lewat USB, HP tidak tahu sambungan ditutup kecuali diberi tahu.
+        if (!joined && !dead) try { link.timeout(300); for (Stream s : streams.values()) s.close(); } catch (IOException ignored) { }
         try { link.close(); } catch (IOException ignored) { }
     }
 
@@ -105,7 +114,14 @@ final class AdbClient {
         boolean signed = false;
         while (true) {
             Msg m = read();
-            if (m.cmd == CNXN) return;
+            if (m.cmd == CNXN) {
+                link.timeout(0);
+                Thread t = new Thread(this::pump, "adb-baca");
+                t.setDaemon(true);
+                t.start();
+                return;
+            }
+            if (!joined && m.cmd != AUTH) continue;   // sisa sesi sebelumnya di kabel yang sama
             if (m.cmd != AUTH || m.a0 != AUTH_TOKEN)
                 throw new IOException("unexpected adb reply 0x" + Integer.toHexString(m.cmd));
             if (!signed) {
@@ -120,75 +136,111 @@ final class AdbClient {
         }
     }
 
-    /** Runs one shell command and returns its output. */
-    String shell(String cmd) throws IOException { return service("shell:" + cmd); }
+    /** Satu aliran di dalam sambungan ADB. Beberapa aliran berbagi satu sambungan, supaya semuanya muat di satu kabel USB. */
+    final class Stream {
+        private final int id;
+        private int peer;                 // id aliran di sisi adbd; 0 = belum terbuka
+        private boolean canWrite, closed; // adbd hanya menerima satu paket sebelum membalas OKAY
+        private final ArrayDeque<byte[]> got = new ArrayDeque<>();
+        private Stream(int id) { this.id = id; }
 
-    /** Opens any adbd service, for example "tcpip:5555", and returns its output. */
-    String service(String name) throws IOException {
-        int id = nextId++;
-        send(OPEN, id, 0, (name + "\0").getBytes(StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder();
-        while (true) {
-            Msg m = read();
-            if (m.a1 != id) continue; // late packet of an earlier stream
-            if (m.cmd == WRTE) {
-                sb.append(new String(m.data, StandardCharsets.UTF_8));
-                send(OKAY, id, m.a0, null);
-            } else if (m.cmd == CLSE) {
-                send(CLSE, id, m.a0, null);
-                return sb.toString();
+        /**
+         * Potongan data berikutnya, atau null bila aliran sudah ditutup. waitMs 0 = tanpa batas.
+         * Balasan ke adbd baru dikirim di sini, jadi pengirim ikut melambat bila penerima tidak sempat membaca.
+         */
+        byte[] read(int waitMs) throws IOException {
+            byte[] b;
+            int p;
+            synchronized (this) {
+                await(() -> !got.isEmpty() || closed, waitMs);
+                b = got.pollFirst();
+                p = peer;
+                if (b == null || closed) return b;
             }
-            // OKAY: stream opened / write acked, nothing to do
+            send(OKAY, id, p, null);
+            return b;
+        }
+
+        /** Menunggu sampai adbd siap menerima. */
+        void write(byte[] data, int off, int len) throws IOException {
+            for (int end = off + len; off < end; ) {
+                int to = Math.min(end, off + 32 * 1024), p;
+                synchronized (this) {
+                    await(() -> canWrite || closed, 0);
+                    if (closed) throw new IOException("aliran tertutup");
+                    canWrite = false;
+                    p = peer;
+                }
+                send(WRTE, id, p, Arrays.copyOfRange(data, off, to));
+                off = to;
+            }
+        }
+
+        void close() {
+            synchronized (this) {
+                if (closed) return;
+                closed = true;
+                notifyAll();
+            }
+            streams.remove(id);
+            try { send(CLSE, id, peer, null); } catch (IOException ignored) { }
+        }
+
+        private synchronized void on(Msg m) {
+            if (m.cmd == OKAY) { peer = m.a0; canWrite = true; }
+            else if (m.cmd == WRTE) got.addLast(m.data);
+            else if (m.cmd == CLSE) closed = true;
+            notifyAll();
+        }
+
+        private void await(BooleanSupplier ready, int waitMs) throws IOException {
+            long end = System.nanoTime() + waitMs * 1_000_000L;
+            while (!ready.getAsBoolean()) {
+                long left = waitMs == 0 ? 0 : (end - System.nanoTime()) / 1_000_000;
+                if (waitMs != 0 && left <= 0) throw new SocketTimeoutException();
+                try { wait(left); } catch (InterruptedException e) { throw new IOException("dihentikan"); }
+            }
         }
     }
 
-    interface Sink { void onData(byte[] b) throws IOException; }
+    private final Map<Integer, Stream> streams = new ConcurrentHashMap<>();
+    private volatile boolean dead;
 
-    private int peer;             // id aliran di sisi adbd; 0 = belum terbuka
-    private boolean canWrite;     // adbd hanya menerima satu paket sebelum membalas OKAY
-    private boolean closed;
-
-    /**
-     * Menjalankan perintah dengan stdin dan stdout mentah (layanan "exec"). Memblokir sampai aliran ditutup
-     * atau tidak ada data selama idleMs. Satu AdbClient hanya untuk satu exec.
-     */
-    void exec(String cmd, int idleMs, Sink sink) throws IOException {
-        link.timeout(idleMs);
-        int id = nextId++;
-        execId = id;
-        send(OPEN, id, 0, ("exec:" + cmd + "\0").getBytes(StandardCharsets.UTF_8));
+    /** Meneruskan setiap paket ke alirannya sampai sambungan putus. */
+    private void pump() {
         try {
             while (true) {
                 Msg m = read();
-                if (m.a1 != id) continue;
-                if (m.cmd == OKAY) synchronized (lock) { peer = m.a0; canWrite = true; lock.notifyAll(); }
-                else if (m.cmd == WRTE) { send(OKAY, id, m.a0, null); sink.onData(m.data); }
-                else if (m.cmd == CLSE) return;
+                Stream s = streams.get(m.a1);
+                if (s == null) { if (m.cmd == WRTE) send(CLSE, m.a1, m.a0, null); continue; }
+                s.on(m);
+                if (m.cmd == CLSE) streams.remove(m.a1);
             }
-        } finally {
-            synchronized (lock) { closed = true; lock.notifyAll(); }
-        }
+        } catch (IOException ignored) { }
+        dead = true;
+        for (Stream s : streams.values()) synchronized (s) { s.closed = true; s.notifyAll(); }
     }
 
-    private final Object lock = new Object();
-    private volatile int execId;
-
-    /** Menulis ke stdin exec(). Menunggu sampai adbd siap menerima. */
-    void write(byte[] data) throws IOException {
-        for (int from = 0; from < data.length; ) {
-            int to = Math.min(data.length, from + 32 * 1024);
-            int p;
-            synchronized (lock) {
-                while (!canWrite && !closed) {
-                    try { lock.wait(); } catch (InterruptedException e) { throw new IOException("dihentikan"); }
-                }
-                if (closed) throw new IOException("aliran tertutup");
-                canWrite = false;
-                p = peer;
-            }
-            send(WRTE, execId, p, java.util.Arrays.copyOfRange(data, from, to));
-            from = to;
+    /** Membuka layanan adbd, misalnya "exec:perintah" atau "tcp:1234". */
+    Stream open(String name) throws IOException {
+        Stream s;
+        synchronized (streams) { s = new Stream(nextId++); }
+        streams.put(s.id, s);
+        if (dead) throw new IOException("sambungan ADB terputus");
+        send(OPEN, s.id, 0, (name + "\0").getBytes(StandardCharsets.UTF_8));
+        synchronized (s) {
+            s.await(() -> s.peer != 0 || s.closed, 10_000);
+            if (s.peer == 0) throw new IOException("ADB menolak " + name.split(":")[0]);
         }
+        return s;
+    }
+
+    /** Menjalankan layanan sampai selesai dan mengembalikan keluarannya. */
+    String service(String name) throws IOException {
+        Stream s = open(name);
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try { for (byte[] b; (b = s.read(10_000)) != null; ) o.write(b); } finally { s.close(); }
+        return o.toString("UTF-8");
     }
 
     // adbd verifies RSA_verify(NID_sha1, token): PKCS#1 v1.5 type-1 over SHA-1 DigestInfo + raw token.

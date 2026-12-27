@@ -11,10 +11,9 @@ import java.util.regex.Pattern;
 /**
  * Format data antara HP dan J5. Tanpa Android, supaya bisa diuji di komputer.
  *   Lewat ADB, HP ke J5: MAGIC, port, token. Port 0 = gagal, diikuti teks galat.
- *   Lewat TCP langsung: J5 mengirim token, lalu
+ *   Lewat TCP langsung, atau aliran "tcp:" ADB bila memakai kabel: J5 mengirim token, lalu
  *     HP ke J5: MAGIC, lebar, tinggi, lalu frame [panjang][jenis][isi]. Panjang 0 = tanda hidup.
  *     J5 ke HP: [jenis][isi], lihat TOUCH, BACK, PING.
- * Video tidak lewat ADB karena ADB menunggu balasan untuk setiap paket, sehingga lambat di Wi-Fi.
  */
 final class Wire {
     static final int MAGIC = 0x4a355031;                       // "J5P1"
@@ -136,6 +135,9 @@ final class Wire {
     static boolean projecting(String reply) { return reply.matches("(?s).*\\bCarConnectionState=2\\b.*"); }
 
     static boolean mapLink(String uri) { return uri.length() < 8192 && uri.matches("(?s)(https?|geo|google\\.navigation):.*"); }
+
+    /** Apakah salah satu alamat di keluaran "ip -4 -o addr" adalah host. */
+    static boolean owns(String addrs, String host) { return validHost(host) && addrs.contains(" inet " + host + "/"); }
 
     static boolean validHost(String s) {
         if (s == null || !s.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return false;

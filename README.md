@@ -5,7 +5,8 @@ Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil
 tersambung lewat Bluetooth **dan** sumber Media di J5 adalah Bluetooth. Pilih Bluetooth di Media J5 dulu; dengan begitu musik
 dan suara Gemini terdengar dari speaker mobil.
 
-> **Status (27 Desember 2026):** sudah jalan dengan Galaxy S26 Ultra (Android 17) lewat Wi-Fi rumah dan hotspot, mobil parkir.
+> **Status (27 Desember 2026):** sudah jalan dengan Galaxy S26 Ultra (Android 17) lewat Wi-Fi rumah dan hotspot,
+> dan dengan satu HP Android lain lewat kabel USB saja, tanpa hotspot dan Wi-Fi. Semua diuji saat mobil parkir.
 > Peta, geser, papan ketik, dan sambung ulang diuji di J5; cubit dan tombol Kembali diuji di HP lewat USB.
 > Peta tetap jalan saat HP terkunci juga sudah diuji. Lewat hotspot 2,4 GHz: 50-60 gambar/detik, 4 Mbit/s,
 > jeda jaringan 50-110 ms. Pencarian lewat suara Gemini tampil di J5 dan jawabannya terdengar. Belum diuji: hotspot 5 GHz, navigasi saat mobil berjalan, pemakaian lama, dan HP merek lain.
@@ -29,7 +30,7 @@ dan suara Gemini terdengar dari speaker mobil.
 
 - HP Android 11 atau lebih baru, dengan Google Maps. Android 13 ke atas disarankan supaya tetap jalan saat HP terkunci.
 - Laptop, hanya untuk memasang aplikasi di J5.
-- Kabel USB data. Setiap kali HP selesai di-restart, HP dicolokkan sebentar ke port USB mobil.
+- Kabel USB data ke port USB mobil. Hotspot hanya diperlukan kalau ingin tanpa kabel.
 - Mobil **parkir, posisi P, rem parkir aktif** selama pemasangan dan pengujian.
 
 ## 1. Siapkan HP
@@ -49,8 +50,19 @@ dengan cara itu. Skrip mencopot versi lama, memasang yang baru, lalu mengembalik
 
 ## 3. Sambungkan
 
-1. Nyalakan hotspot HP (pilih 5 GHz bila J5 bisa menemukannya; di Wi-Fi 2,4 GHz kami hanya mendapat 7 Mbit/s), lalu sambungkan Wi-Fi J5 ke hotspot itu.
-2. Buka **Peta J5** di head unit. Pertama kali, ketuk "Pakai alamat hotspot"; setelah itu alamat hotspot dipilih otomatis.
+### Lewat kabel, tanpa hotspot
+
+1. Pasangkan Bluetooth HP dengan J5 supaya suaranya keluar dari mobil.
+2. Buka kunci HP, colokkan ke port USB mobil, lalu buka **Peta J5**. Kabel harus tetap terpasang.
+3. Ketuk **OK** saat J5 bertanya soal akses USB. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan".
+
+Android Auto memakai kabel yang sama dan bisa menutupi Peta J5. Buka lagi **Peta J5**; dalam uji kami
+Android Auto berhenti muncul setelah sekitar tiga kali.
+
+### Lewat hotspot, tanpa kabel
+
+1. Nyalakan hotspot HP (pilih 5 GHz bila J5 bisa menemukannya), lalu sambungkan Wi-Fi J5 ke hotspot itu.
+2. Buka **Peta J5**. Kalau alamatnya salah, ketuk "Pakai alamat hotspot".
    Kalau J5 dan HP memakai Wi-Fi rumah yang sama, isi alamat IP HP secara manual.
 3. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan".
 
@@ -60,7 +72,7 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 
 > Sudah diuji di mobil dengan restart HP sungguhan dan Android Auto kabel aktif (Galaxy S26 Ultra).
 
-Restart menutup port 5555 di HP. J5 membukanya lagi lewat kabel:
+Lewat kabel tidak ada langkah tambahan. Untuk hotspot, restart menutup port 5555 di HP dan J5 membukanya lagi lewat kabel:
 
 1. Buka kunci HP, nyalakan hotspot, dan tunggu J5 tersambung.
 2. Colokkan HP ke port USB mobil, lalu buka **Peta J5**.
@@ -76,14 +88,8 @@ adb -s NAMA_HP tcpip 5555
 
 ### Memakai HP lain
 
-> Belum diuji. Sejauh ini hanya Galaxy S26 Ultra yang dicoba.
-
-1. Siapkan HP seperti langkah 1, lalu pasangkan Bluetooth-nya dengan J5.
-2. Nyalakan hotspot HP itu dan sambungkan Wi-Fi J5 ke sana.
-3. Colokkan HP ke USB mobil, buka **Peta J5**, lalu setujui izin di J5 dan di HP. Laptop tidak diperlukan.
-4. Kalau alamatnya salah, ketuk "Pakai alamat hotspot".
-
-Izin tersimpan di tiap HP, jadi beberapa HP bisa dipakai bergantian, satu per satu.
+Siapkan HP seperti langkah 1, lalu sambungkan lewat kabel. Laptop tidak diperlukan. Izin tersimpan di tiap HP,
+jadi beberapa HP bisa dipakai bergantian, satu per satu.
 
 ### Saat HP dikunci
 
@@ -109,6 +115,7 @@ adb -s NAMA_HP logcat -d -s PetaJ5
 
 ## Keamanan
 
+- Lewat kabel, port jaringan HP tidak dibuka dan gambar peta tidak lewat Wi-Fi. Ini cara yang paling aman.
 - Selama port 5555 terbuka, perangkat lain di jaringan yang sama bisa meminta akses ke HP. HP tetap meminta persetujuan. **Tolak permintaan yang tidak Anda kenal.**
 - Data ADB dan gambar peta tidak terenkripsi. Sambungan gambar hanya diterima dengan token acak yang dikirim lewat ADB.
   Pemilik jaringan tetap bisa mengintip. Pakai hotspot pribadi dengan kata sandi, jangan Wi-Fi umum.
