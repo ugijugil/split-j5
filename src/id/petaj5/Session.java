@@ -48,13 +48,16 @@ final class Session {
     private final Context ctx;
     private final String host;
     private final UsbDevice usb;      // null = lewat jaringan
-    private final Surface surface;
+    private volatile Surface surface;
     private final int width, height;
     private final Listener listener;
     private final ArrayDeque<byte[]> queue = new ArrayDeque<>();
     private boolean lastIsMove;
-    private volatile boolean closed, playing, hidden;
-    private final CountDownLatch released = new CountDownLatch(1);
+    private volatile boolean closed, playing, hidden, resume;
+    private volatile CountDownLatch released;
+    private int videoW, videoH;
+    private byte[] config;            // parameter H.264, dikirim HP hanya sekali
+    private boolean waitKey;
     private volatile AdbClient adb;
     private volatile String phoneError;
     private volatile Pipe video;
@@ -79,13 +82,41 @@ final class Session {
     }
 
     /**
-     * Layar tertutup aplikasi lain: gambar dibuang, tetapi pengirim di HP tetap hidup supaya terus menahan Android Auto.
+     * Peta tidak terlihat: gambar dibuang, tetapi pengirim di HP tetap hidup supaya terus menahan Android Auto.
      * Menunggu decoder berhenti, karena Surface segera dilepas sistem. Salah bila sesi harus ditutup saja.
      */
     boolean hide() {
         if (!playing || closed) return false;
+        CountDownLatch l = released = new CountDownLatch(1);
+        playing = false;
         hidden = true;
-        try { return released.await(1, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
+        try { return l.await(1, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
+    }
+
+    /** Menampilkan lagi sesi yang disembunyikan. Salah bila sesi sudah berakhir atau ukuran layarnya berubah. */
+    boolean show(Surface s, int w, int h) {
+        if (!hidden || closed || w != width || h != height) return false;
+        surface = s;
+        resume = true;
+        hidden = false;
+        put(new byte[]{Wire.SYNC}, false);
+        return true;
+    }
+
+    boolean cable() { return usb != null; }
+
+    /**
+     * Pengguna beralih ke Android Auto; HP diminta menyambung ulang USB. Sesi menutup dirinya setelah HP selesai, paling lama
+     * 8 detik, karena menutupnya lebih awal menghentikan perintah di HP. Pemanggil tidak menunggu.
+     */
+    boolean leave() {
+        if (closed || usb == null || !(hidden || hide())) return false;
+        put(new byte[]{Wire.LEAVE}, false);
+        new Thread(() -> {
+            try { main.join(8000); } catch (InterruptedException ignored) { }
+            close();
+        }, "lepas").start();
+        return true;
     }
 
     // ---- sentuhan ----
@@ -146,12 +177,20 @@ final class Session {
             Pipe v = connectVideo(a);
             new Thread(() -> writeLoop(v), "kirim").start();
             Wire.Parser p = new Wire.Parser(new Wire.Frames() {
-                @Override public void size(int w, int h) throws IOException { if (w > 0) startDecoder(w, h); }
+                @Override public void size(int w, int h) throws IOException { if (w > 0) { videoW = w; videoH = h; startDecoder(w, h); } }
                 @Override public void frame(int kind, byte[] d) throws IOException {
                     if (kind == Wire.ERROR) { phoneError = new String(d, StandardCharsets.UTF_8); throw new IOException(phoneError); }
                     if (kind == Wire.PONG) { stats.rtt(System.nanoTime() - ByteBuffer.wrap(d).getLong()); return; }
                     if (kind == Wire.AUTO) { listener.autoStopped(); return; }
+                    if (kind == Wire.CONFIG) config = d;
                     if (hidden) { if (released.getCount() > 0) { stopDecoder(); released.countDown(); } return; }
+                    if (resume) {
+                        resume = false;
+                        waitKey = true;
+                        startDecoder(videoW, videoH);
+                        if (config != null) decode(Wire.CONFIG, config);
+                    }
+                    if (waitKey && kind == Wire.DATA) { if (!Wire.keyFrame(d)) return; waitKey = false; }
                     stats.bytes += d.length;
                     decode(kind, d);
                 }

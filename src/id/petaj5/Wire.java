@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 final class Wire {
     static final int MAGIC = 0x4a355031;                       // "J5P1"
     static final int DATA = 0, CONFIG = 1, ERROR = 2, PONG = 3, AUTO = 4;  // jenis frame dari HP
-    static final int TOUCH = 1, BACK = 2, PING = 3;            // jenis pesan dari J5
+    static final int TOUCH = 1, BACK = 2, PING = 3, SYNC = 4, LEAVE = 5;            // jenis pesan dari J5
     static final int MAX_FRAME = 8 * 1024 * 1024, MAX_FINGERS = 10, TOKEN = 16;
 
     interface Frames {
@@ -133,6 +133,17 @@ final class Wire {
 
     /** Jawaban penyedia CarConnection milik Android Auto; 2 = sedang tampil di layar mobil. */
     static boolean projecting(String reply) { return reply.matches("(?s).*\\bCarConnectionState=2\\b.*"); }
+
+    /** Apakah potongan H.264 ini berisi gambar utuh (IDR), sehingga bisa ditampilkan tanpa gambar sebelumnya. */
+    static boolean keyFrame(byte[] d) {
+        for (int i = 0; i + 3 < d.length && i < 512; i++)
+            if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1) {
+                int type = d[i + 3] & 31;
+                if (type == 5) return true;
+                if (type == 1) return false;
+            }
+        return false;
+    }
 
     static boolean mapLink(String uri) { return uri.length() < 8192 && uri.matches("(?s)(https?|geo|google\\.navigation):.*"); }
 

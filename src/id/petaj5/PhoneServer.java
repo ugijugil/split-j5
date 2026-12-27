@@ -10,6 +10,7 @@ import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
@@ -63,7 +64,8 @@ public final class PhoneServer {
 
     private static DataOutputStream out;
     private static volatile Pocket pocket;
-    private static volatile boolean autoStopped;
+    private static volatile MediaCodec encoder;
+    private static volatile boolean autoStopped, leaving;
     private static volatile long lastSeen;
     private static int display, width, height, fps, bitrate;
     private static InputStream in;
@@ -146,6 +148,7 @@ public final class PhoneServer {
         }
         if (codec == null) throw new IOException("encoder HP tidak mendukung ukuran ini");
 
+        encoder = codec;
         Context shell = shellContext();
         VirtualDisplay vd = createDisplay(shell, surface, dpi);
         display = vd.getDisplay().getDisplayId();
@@ -332,6 +335,23 @@ public final class PhoneServer {
                 send(Wire.PONG, t);
                 continue;
             }
+            if (kind == Wire.LEAVE) {
+                Log.i(TAG, "beralih ke Android Auto");
+                leaving = true;
+                synchronized (AUTO_LOCK) { }   // menunggu penghentian yang sedang berjalan
+                if (autoStopped) shell("cmd", "package", "unstop", "--user", "0", AUTO);
+                autoStopped = false;
+                // Seperti mencabut dan mencolok kabel: J5 hanya memulai Android Auto saat USB terbaca ulang. Tidak mengubah setelan.
+                // resetUsbGadget tidak berefek di Samsung. Tanpa argumen berarti melepas mode aksesori untuk colokan ini saja.
+                shell("svc", "usb", "setFunctions");
+                throw new EOFException();
+            }
+            if (kind == Wire.SYNC) {
+                Bundle b = new Bundle();
+                b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+                encoder.setParameters(b);
+                continue;
+            }
             if (kind == Wire.TOUCH) touch(Wire.Touch.read(in));
             else if (kind == Wire.BACK) {
                 long t = SystemClock.uptimeMillis();
@@ -436,7 +456,11 @@ public final class PhoneServer {
      * Selama Android Auto tampil di mobil, Maps di HP hanya menampilkan daftar arah tanpa peta. Jadi Android Auto
      * dihentikan selama Peta J5 dipakai. Penyedianya hanya ditanya bila prosesnya hidup, karena bertanya akan menghidupkannya.
      */
-    private static void stopAuto() throws IOException {
+    private static final Object AUTO_LOCK = new Object();
+
+    private static void stopAuto() throws IOException { synchronized (AUTO_LOCK) { if (!leaving) stopAutoNow(); } }
+
+    private static void stopAutoNow() throws IOException {
         if (!shell("ps", "-A", "-o", "NAME").contains(AUTO)) return;
         if (!Wire.projecting(shell("content", "query", "--uri", "content://androidx.car.app.connection", "--projection", "CarConnectionState"))) return;
         shell("cmd", "activity", "force-stop", AUTO);

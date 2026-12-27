@@ -54,13 +54,16 @@ dengan cara itu. Skrip mencopot versi lama, memasang yang baru, lalu mengembalik
 
 1. Pasangkan Bluetooth HP dengan J5 supaya suaranya keluar dari mobil.
 2. Buka kunci HP, lalu colokkan ke port USB mobil. Kabel harus tetap terpasang.
-3. Saat J5 bertanya apakah Peta J5 boleh menangani perangkat USB, centang pilihan "selalu", lalu ketuk **OK**. Setelah itu Peta J5
-   terbuka otomatis. Pertanyaan ini bisa muncul dua kali untuk tiap HP, dan sekali lagi setelah Peta J5 diperbarui.
-4. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan".
+3. Peta J5 terbuka sendiri. Bila J5 meminta izin memakai perangkat USB, ketuk **OK**.
+4. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan" (hanya pertama kali).
 
 J5 tetap mencoba membuka Android Auto dari kabel yang sama. Pada 20 detik pertama setelah HP dicolok atau Android Auto dihentikan,
 Peta J5 kembali ke depan sendiri, paling banyak enam kali. Izinnya ("tampil di atas aplikasi lain") diberikan oleh `pasang.sh`.
-Untuk memakai Android Auto, tekan Home setelah peta stabil, lalu buka Android Auto dari menu J5.
+
+Tombol Home J5 hanya menyembunyikan peta. Sambungan ke HP dijaga, karena memutusnya membuat J5 membuka Android Auto.
+
+**Memakai Android Auto:** ketuk ikon **Ke Android Auto** di menu J5. HP melepas USB sebentar, lalu J5 membuka Android Auto.
+Untuk kembali, buka Peta J5. Bila HP dicabut dan dicolok lagi setelah lebih dari satu menit, Peta J5 yang terbuka.
 
 ### Lewat hotspot, tanpa kabel
 

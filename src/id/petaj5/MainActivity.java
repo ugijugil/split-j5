@@ -31,7 +31,7 @@ import android.widget.TextView;
 
 /** Layar penuh berisi Google Maps dari HP. Panel sambungan hanya tampil saat belum tersambung. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
-    private static final int MAX_RETRY = 10, QUIET_MS = 4000, HOLD_MS = 20_000, RIVAL_MS = 20_000, MAX_RETURN = 6;
+    private static final int MAX_RETRY = 10, QUIET_MS = 4000, RIVAL_MS = 20_000, MAX_RETURN = 6, YIELD_MS = 60_000;
     private static final String USB_OK = "id.petaj5.USB_OK";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceView screen;
@@ -42,7 +42,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private WifiManager.WifiLock wifi;
     private boolean surfaceReady;
     private int retry;
-    private long cableAt = -60_000;    // saat peta lewat kabel mulai tampil
+    static MainActivity current;       // hanya disentuh di thread utama
+    static long yieldAt = -YIELD_MS;  // saat pengguna memilih Android Auto
     private int returns;               // berapa kali kembali ke depan sejak HP dicolok
     private long rivalAt = -60_000;    // saat HP dicolok atau Android Auto dihentikan
     private final Runnable back = this::comeBack;
@@ -52,6 +53,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private long openedAt = -60_000;   // saat port jaringan dibuka lewat kabel
     private final BroadcastReceiver usb = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
+            if (yielding()) return;
             if (attached(i)) comeBackSoon();
             if (!surfaceReady || panel.getVisibility() != View.VISIBLE) return;
             retry = 0;
@@ -99,6 +101,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Button go = button("Sambungkan", () -> { retry = 0; connect(); });
         LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) go.getLayoutParams();
         p.topMargin = 32;
+        current = this;
+        if (Intent.ACTION_MAIN.equals(getIntent().getAction())) yieldAt = -YIELD_MS;
         attached(getIntent());
         IntentFilter f = new IntentFilter(USB_OK);
         f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
@@ -114,6 +118,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         wifi.acquire();
         if (first) {
             retry = 0;
+            if (yielding()) return;
+            if (session != null && session.show(h.getSurface(), screen.getWidth(), screen.getHeight())) return;
             stop();
             // Jaringan bisa berganti selama aplikasi di latar belakang.
             if (prefs().contains("host") || UsbLink.find(this) != null) { host.setText(Wire.target(prefs().getString("host", null), gateway())); connect(); } else status.setText("Colokkan HP ke port USB mobil, atau masukkan alamat IP HP.");
@@ -126,10 +132,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         panel.removeCallbacks(reveal);
         wifi.release();
         comeBackSoon();
-        if (session != null && SystemClock.elapsedRealtime() - cableAt < 60_000 && session.hide()) {
-            ui.postDelayed(this::stop, HOLD_MS);
-            return;
-        }
+        // Lewat kabel, memutus HP membuat J5 langsung membuka Android Auto. Jadi sesi hanya disembunyikan sampai kabel dicabut.
+        if (session != null && session.cable() && session.hide()) return;
         stop();
     }
 
@@ -138,15 +142,33 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else super.onBackPressed();
     }
 
-    /** HP dicolok: sistem membuka aplikasi ini dan sekaligus memberi izin USB. */
+    /** Dibuka lagi oleh PlugReceiver atau lewat salah satu ikonnya. */
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (Intent.ACTION_MAIN.equals(i.getAction())) yieldAt = -YIELD_MS;   // pengguna membuka Peta J5 lagi
         if (!attached(i)) return;
         if (surfaceReady && panel.getVisibility() == View.VISIBLE) { retry = 0; connect(); }
     }
 
+    static boolean yielding() { return SystemClock.elapsedRealtime() - yieldAt < YIELD_MS; }
+
+    /** Melepas HP dan tidak merebut layar lagi selama satu menit. Benar bila HP diminta membuka Android Auto. */
+    boolean giveWay() {
+        Log.i("PetaJ5", "pengguna memilih Android Auto");
+        yieldAt = SystemClock.elapsedRealtime();
+        rivalAt = -60_000;
+        lostAt = -60_000;
+        boolean released = session != null && session.leave();
+        if (released) session = null;      // menutup dirinya sendiri
+        stop();
+        status.setText("HP dilepas untuk Android Auto.");
+        moveTaskToBack(true);
+        return released;
+    }
+
     private boolean attached(Intent i) {
         if (i == null || !UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(i.getAction())) return false;
+        if (yielding() || UsbLink.find(this) == null) return false;
         // J5 mengganti mode USB untuk Android Auto, jadi satu colokan bisa terbaca beberapa kali.
         if (SystemClock.elapsedRealtime() - rivalAt > 60_000) returns = 0;
         rivalAt = SystemClock.elapsedRealtime();
@@ -171,6 +193,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override protected void onDestroy() {
+        if (current == this) current = null;
         stop();
         panel.removeCallbacks(back);
         unregisterReceiver(usb);
@@ -225,7 +248,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     @Override public void autoStopped() { on(() -> { rivalAt = SystemClock.elapsedRealtime(); comeBackSoon(); }); }
                     @Override public void playing() {
                         on(() -> {
-                            if (cable != null) cableAt = SystemClock.elapsedRealtime();
                             if (cable == null) prefs().edit().putString("host", ip).apply();
                             retry = 0;
                             lostAt = -60_000;

@@ -59,6 +59,8 @@ public final class WireTest {
                 && !Wire.projecting("Row: 0 CarConnectionState=20\n") && !Wire.projecting("No result found.\n"), "Android Auto aktif");
         String addrs = "94: swlan0    inet 10.78.154.195/24 brd 10.78.154.255 scope global swlan0\n";
         check(Wire.owns(addrs, "10.78.154.195") && !Wire.owns(addrs, "10.78.154.19") && !Wire.owns(addrs, "10.78.154.255") && !Wire.owns(addrs, ""), "alamat milik HP");
+        check(Wire.keyFrame(new byte[]{0, 0, 0, 1, 0x65, 9}) && Wire.keyFrame(new byte[]{0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x68, 1, 0, 0, 1, 0x25, 1})
+                && !Wire.keyFrame(new byte[]{0, 0, 0, 1, 0x41, 0, 0, 1, 0x65}) && !Wire.keyFrame(new byte[]{0, 0, 1}), "gambar utuh");
         byte[] ping = Wire.ping(123456789012L);
         check(ping[0] == Wire.PING && java.nio.ByteBuffer.wrap(ping, 1, 8).getLong() == 123456789012L, "ping");
         auth();
