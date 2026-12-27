@@ -58,7 +58,7 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 
 ### Setelah HP di-restart
 
-> Sudah diuji di mobil dengan port yang ditutup manual. Belum diuji dengan restart HP sungguhan.
+> Sudah diuji di mobil dengan restart HP sungguhan dan Android Auto kabel aktif (Galaxy S26 Ultra).
 
 Restart menutup port 5555 di HP. J5 membukanya lagi lewat kabel:
 
@@ -73,6 +73,17 @@ Kalau port USB mobil tidak bisa dipakai, buka port dari laptop:
 ```bash
 adb -s NAMA_HP tcpip 5555
 ```
+
+### Memakai HP lain
+
+> Belum diuji. Sejauh ini hanya Galaxy S26 Ultra yang dicoba.
+
+1. Siapkan HP seperti langkah 1, lalu pasangkan Bluetooth-nya dengan J5.
+2. Nyalakan hotspot HP itu dan sambungkan Wi-Fi J5 ke sana.
+3. Colokkan HP ke USB mobil, buka **Peta J5**, lalu setujui izin di J5 dan di HP. Laptop tidak diperlukan.
+4. Kalau alamatnya salah, ketuk "Pakai alamat hotspot".
+
+Izin tersimpan di tiap HP, jadi beberapa HP bisa dipakai bergantian, satu per satu.
 
 ### Saat HP dikunci
 
