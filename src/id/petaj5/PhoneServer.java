@@ -78,6 +78,8 @@ public final class PhoneServer {
     private static volatile boolean autoStopped, leaving;
     private static volatile long lastSeen;
     private static int fps, bitrate;
+    private static volatile int rate;                          // laju tiap layar saat ini, paling besar bitrate
+    private static volatile long sentBytes, blocked, sendingSince;        // lama send() tertahan jaringan, dalam ns
     private static InputStream in;
     private static boolean streaming, sentSize;
     private static Object input;
@@ -88,7 +90,7 @@ public final class PhoneServer {
         try {
             Looper.prepareMainLooper();
             fps = Integer.parseInt(a[3]);
-            bitrate = Integer.parseInt(a[4]);
+            rate = bitrate = Integer.parseInt(a[4]);
             accept();
             run(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
         } catch (Throwable e) {
@@ -124,12 +126,39 @@ public final class PhoneServer {
                 s.setSoTimeout(0);
                 s.setTcpNoDelay(true);
                 // Antrean kecil: bila Wi-Fi melambat, gambar lama dibuang di encoder, bukan menumpuk jadi jeda.
-                s.setSendBufferSize(96 * 1024);
+                s.setSendBufferSize(48 * 1024);
+                shortQueue(s);
                 in = new BufferedInputStream(s.getInputStream());
                 out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 64 * 1024));
                 streaming = true;
                 return;
             }
+        }
+    }
+
+    /** Sistem hanya menerima data baru bila yang belum terkirim tinggal sedikit, jadi kemacetan langsung terasa di send(). */
+    private static void shortQueue(Socket s) {
+        try {
+            FileDescriptor fd = android.os.ParcelFileDescriptor.fromSocket(s).getFileDescriptor();
+            android.system.Os.setsockoptInt(fd, android.system.OsConstants.IPPROTO_TCP, 25 /* TCP_NOTSENT_LOWAT */, 16 * 1024);
+        } catch (Exception e) { Log.w(TAG, "antrean kirim tidak bisa dipendekkan", e); }
+    }
+
+    /** Menyesuaikan laju gambar dengan jaringan: turun cepat saat pengiriman tertahan, naik perlahan saat lancar. */
+    private static void pace() {
+        Wire.Pace p = new Wire.Pace(bitrate);
+        long before = 0, logged = 0, bytes = 0;
+        while (true) {
+            SystemClock.sleep(500);
+            long total = blocked + (sendingSince == 0 ? 0 : System.nanoTime() - sendingSince);
+            long b = sentBytes;
+            int r = p.next((total - before) / 500e6f, (b - bytes) * 8, second != null);
+            before = total;
+            bytes = b;
+            if (r == rate) continue;
+            rate = r;
+            long now = SystemClock.elapsedRealtime();
+            if (now - logged > 2000) { logged = now; Log.i(TAG, "laju " + r / 1000 + " kbit/s per layar"); }
         }
     }
 
@@ -150,6 +179,7 @@ public final class PhoneServer {
         thread("masukan", PhoneServer::readInput);
         thread("penjaga", PhoneServer::watchdog);
         thread("maps", () -> keepMaps(shell));
+        thread("laju", PhoneServer::pace);
         try {
             pocket = new Pocket(shell);
             thread("saku", pocket::loop);
@@ -191,6 +221,8 @@ public final class PhoneServer {
         pauseYoutube();      // sebelum layarnya dilepas, karena YouTube pindah ke layar HP
         s.release();
         second = null;
+        // YouTube bisa mulai lagi setelah selesai memuat atau pindah layar, jadi diperiksa beberapa kali.
+        new Thread(() -> { for (int i = 0; i < 8 && second == null; i++) { SystemClock.sleep(400); if (second == null) pauseYoutube(); } }, "jeda").start();
         Log.i(TAG, "layar kedua ditutup" + (reason == null ? "" : ": " + reason));
         if (reason != null && !reason.isEmpty()) endSecond(reason);
     }
@@ -201,7 +233,10 @@ public final class PhoneServer {
 
     private static void pauseYoutube() {
         try {
-            if (Wire.playing(shell("dumpsys", "media_session"), YOUTUBE)) shell("cmd", "media_session", "dispatch", "pause");
+            if (Wire.playing(shell("dumpsys", "media_session"), YOUTUBE)) {
+                shell("cmd", "media_session", "dispatch", "pause");
+                Log.i(TAG, "YouTube dijeda");
+            }
         } catch (IOException e) { Log.w(TAG, "YouTube tidak bisa dijeda", e); }
     }
 
@@ -230,9 +265,9 @@ public final class PhoneServer {
     private static MediaFormat format(int width, int height) {
         MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
         f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-        f.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
+        f.setInteger(MediaFormat.KEY_BIT_RATE, rate);
         f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
-        f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10);
+        f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 3600);     // gambar utuh itu besar; J5 memintanya bila perlu
         f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000);
         f.setFloat("max-fps-to-encoder", fps);
         f.setInteger(MediaFormat.KEY_PRIORITY, 0);
@@ -252,7 +287,7 @@ public final class PhoneServer {
         volatile int width, height;
         volatile boolean closed, sync;
         private volatile int wanted;      // tinggi yang diminta J5, sebelum diperkecil
-        private int asked;
+        private int asked, used;
         private float scale;
         private final int fullWidth, dpi;
         private final VirtualDisplay vd;
@@ -345,6 +380,12 @@ public final class PhoneServer {
                     b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
                     codec.setParameters(b);
                 }
+                if (used != rate) {
+                    used = rate;
+                    Bundle b = new Bundle();
+                    b.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, used);
+                    codec.setParameters(b);
+                }
                 int i = codec.dequeueOutputBuffer(info, 200_000);
                 if (old != null && i < 0 && SystemClock.elapsedRealtime() - resizedAt > 500) {
                     // Di Samsung, layar virtual kadang dianggap padam setelah ukurannya diganti, terutama saat panel HP belum padam.
@@ -388,10 +429,13 @@ public final class PhoneServer {
     }
 
     private static synchronized void send(int kind, byte[] data) throws IOException {
-        out.writeInt(data.length);
-        out.writeByte(kind);
-        out.write(data);
-        out.flush();
+        long t = sendingSince = System.nanoTime();
+        try {
+            out.writeInt(data.length);
+            out.writeByte(kind);
+            out.write(data);
+            out.flush();
+        } finally { blocked += System.nanoTime() - t; sendingSince = 0; sentBytes += data.length; }
     }
 
     private static String reason(Throwable e) {

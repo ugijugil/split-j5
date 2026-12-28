@@ -95,10 +95,15 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 > Dengan HP terbuka, split dibuka tiga kali dan selalu tampil. Menurut pengguna, HP tetap normal dan suara keluar dari mobil.
 > Saat navigasi aktif dan mobil diam, peta di split terukur sekitar 13 gambar/detik karena petanya hampir tidak berubah: sekitar 10 di
 > antaranya pengulangan gambar yang sama (tiap 100 ms). Begitu peta bergerak, angkanya naik sampai 52 dengan video tetap 23.
-> **Belum diuji:** kelancaran peta saat mobil berjalan, split lewat hotspot, dan pemakaian lama.
+> **Belum diuji:** kelancaran peta saat mobil berjalan dan pemakaian lama.
 
 > Versi 0.13 diuji 28 Desember 2026 saat parkir lewat kabel: ukuran diganti berulang kali tanpa membuka ulang video, dan YouTube tetap
 > tertutup saat pembaca posisi P dimatikan. Daftar video YouTube pada ukuran kecil belum dilihat; yang diuji video layar penuh.
+
+> Versi 0.15, split lewat hotspot 2,4 GHz: video 23-29 dan peta umumnya 27-43 gambar/detik, jeda jaringan rata-rata 50-460 ms. Sebelumnya
+> 1-9 gambar/detik dengan jeda sampai 2,5 detik, karena HP mengirim lebih banyak daripada kemampuan hotspot. Sekarang kualitas gambar
+> turun otomatis saat jaringan tersendat dan naik lagi saat lancar. **Untuk split tanpa kabel, pilih hotspot 5 GHz**; J5 menangkap jaringan 5 GHz.
+> Versi ini juga memastikan YouTube dijeda saat ditutup, termasuk bila videonya sedang memuat. Belum diuji: 0.15 lewat kabel dan hotspot 5 GHz.
 
 ### Setelah HP di-restart
 

@@ -70,6 +70,13 @@ public final class WireTest {
         String ms = "  package=a.b\n state=PlaybackState {state=%s, x}\n  package=a.b.c\n state=PlaybackState {state=PLAYING(3), x}\n";
         check(Wire.playing(String.format(ms, "PLAYING(3)"), "a.b") && !Wire.playing(String.format(ms, "PAUSED(2)"), "a.b")
                 && !Wire.playing("package=a.b\npackage=c\nstate=PlaybackState {state=PLAYING", "a.b"), "sedang memutar");
+        check(Wire.playing(String.format(ms, "BUFFERING(6)"), "a.b") && !Wire.playing(String.format(ms, "STOPPED(1)"), "a.b"), "sedang memuat");
+        Wire.Pace pace = new Wire.Pace(4_000_000);
+        check(pace.next(0, 0, false) == 4_000_000 && pace.next(0, 0, true) == 2_000_000 && pace.next(1, 2_000_000, true) == 1_500_000, "laju turun");
+        for (int i = 0; i < 20; i++) pace.next(1, 0, true);
+        check(pace.next(.2f, 0, true) == Wire.Pace.MIN, "laju terendah");
+        for (int i = 0; i < 60; i++) pace.next(0, 0, true);
+        check(pace.next(0, 0, true) == 4_000_000, "laju pulih");
         Vsync.last = 1_000_000_000L; Vsync.period = 16_000_000;
         check(Vsync.next(1_001_000_000L, 0) == 1_016_000_000L && Vsync.next(1_013_000_000L, 0) == 1_032_000_000L, "penyegaran berikutnya");
         check(Vsync.next(1_001_000_000L, 1_016_000_000L) == 1_032_000_000L && Vsync.next(3_000_000_000L, 0) == 3_000_000_000L, "gambar berurutan");

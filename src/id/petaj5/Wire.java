@@ -120,13 +120,40 @@ final class Wire {
     /** PING membawa jam J5, yang dikembalikan HP apa adanya untuk mengukur waktu bolak-balik. */
     static byte[] ping(long nanos) { return ByteBuffer.allocate(9).put((byte) PING).putLong(nanos).array(); }
 
-    /** Apakah pkg sedang memutar media menurut "dumpsys media_session". */
+    private static final Pattern ACTIVE = Pattern.compile("state=PlaybackState \\{state=(PLAYING|BUFFERING|CONNECTING|SKIPPING|3\\b|6\\b|8\\b)");
+
+    /**
+     * Laju tiap layar, dihitung ulang tiap setengah detik. blocked = bagian waktu pengiriman tertahan jaringan (0..1),
+     * bits = yang terkirim selama itu. Bila sering tertahan, bits / waktu tertahan mendekati kemampuan jaringan.
+     */
+    static final class Pace {
+        static final int MIN = 600_000;
+        private final int max;
+        private float now;
+        private int calm;
+        private boolean split;
+        Pace(int max) { this.max = max; now = max; }
+
+        int next(float blocked, long bits, boolean split) {
+            if (split != this.split) { now = split ? now / 2 : Math.min(max, now * 1.5f); calm = 0; }
+            this.split = split;
+            if (blocked > 0.3f) {
+                float room = 0.75f * bits / (0.5f * blocked) / (split ? 2 : 1);
+                now = Math.min(now * 0.95f, Math.max(now * 0.6f, room));
+                calm = 0;
+            } else if (blocked < 0.15f && ++calm >= 3) now *= 1.08f;
+            now = Math.max(Math.min(MIN, max), Math.min(max, now));
+            return (int) now;
+        }
+    }
+
+    /** Apakah pkg sedang memutar atau memuat media menurut "dumpsys media_session". */
     static boolean playing(String dump, String pkg) {
         for (int i = 0; (i = dump.indexOf("package=" + pkg, i)) >= 0; i++) {
             int e = i + 8 + pkg.length();
             if (e < dump.length() && (dump.charAt(e) == '.' || Character.isLetterOrDigit(dump.charAt(e)))) continue;
             int next = dump.indexOf("package=", i + 8), state = dump.indexOf("state=PlaybackState", i);
-            if (state >= 0 && (next < 0 || state < next) && dump.startsWith("state=PlaybackState {state=PLAYING", state)) return true;
+            if (state >= 0 && (next < 0 || state < next) && ACTIVE.matcher(dump).region(state, dump.length()).lookingAt()) return true;
         }
         return false;
     }
