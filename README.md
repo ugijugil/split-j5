@@ -103,7 +103,8 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 > Versi 0.15, split lewat hotspot 2,4 GHz: video 23-29 dan peta umumnya 27-43 gambar/detik, jeda jaringan rata-rata 50-460 ms. Sebelumnya
 > 1-9 gambar/detik dengan jeda sampai 2,5 detik, karena HP mengirim lebih banyak daripada kemampuan hotspot. Sekarang kualitas gambar
 > turun otomatis saat jaringan tersendat dan naik lagi saat lancar. **Untuk split tanpa kabel, pilih hotspot 5 GHz**; J5 menangkap jaringan 5 GHz.
-> Versi ini juga memastikan YouTube dijeda saat ditutup, termasuk bila videonya sedang memuat. Belum diuji: 0.15 lewat kabel dan hotspot 5 GHz.
+> Versi ini juga memastikan YouTube dijeda saat ditutup, termasuk bila videonya sedang memuat. Pengguna memastikan split lancar
+> dan suaranya berhenti. Belum diuji: 0.15 lewat kabel dan hotspot 5 GHz.
 
 ### Setelah HP di-restart
 
