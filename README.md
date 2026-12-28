@@ -89,8 +89,8 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 - Bila gambar video hitam tetapi suaranya jalan, buka video lain. Ini terlihat sekali saat uji dan sebabnya belum diketahui.
 
 > Versi 0.12 diuji 28 Desember 2026 saat parkir, Galaxy Z Fold8 (Android 17) lewat kabel, HP terkunci. Pembaca posisi P yang sengaja
-> dibekukan menutup YouTube dalam 1,1 detik; yang dimatikan, sekitar 0,1 detik. **Belum diuji: tuas benar-benar dipindah dari P**,
-> HP dalam keadaan terbuka, lewat hotspot, dan pemakaian lama.
+> dibekukan menutup YouTube dalam 1,1 detik; yang dimatikan, sekitar 0,1 detik. Pengguna juga memindahkan tuas keluar dari P: YouTube langsung tertutup.
+> **Belum diuji:** HP dalam keadaan terbuka, lewat hotspot, dan pemakaian lama.
 
 ### Setelah HP di-restart
 
