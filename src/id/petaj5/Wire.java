@@ -158,7 +158,14 @@ final class Wire {
         return false;
     }
 
-    static byte[] ints(int kind, int a, int b) { return ByteBuffer.allocate(9).put((byte) kind).putInt(a).putInt(b).array(); }
+    static byte[] ints(int kind, int... v) {
+        ByteBuffer b = ByteBuffer.allocate(1 + 4 * v.length).put((byte) kind);
+        for (int i : v) b.putInt(i);
+        return b.array();
+    }
+
+    /** Ukuran layar yang boleh diminta J5. */
+    static boolean size(int w, int h) { return w >= 320 && w <= 4096 && h >= 320 && h <= 4096; }
 
     static final int GEAR = 557846597, SPEED = 557847519;     // properti pabrikan J5; gigi 1 = P
 

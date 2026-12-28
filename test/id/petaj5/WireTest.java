@@ -71,6 +71,9 @@ public final class WireTest {
         check(Wire.playing(String.format(ms, "PLAYING(3)"), "a.b") && !Wire.playing(String.format(ms, "PAUSED(2)"), "a.b")
                 && !Wire.playing("package=a.b\npackage=c\nstate=PlaybackState {state=PLAYING", "a.b"), "sedang memutar");
         check(Wire.playing(String.format(ms, "BUFFERING(6)"), "a.b") && !Wire.playing(String.format(ms, "STOPPED(1)"), "a.b"), "sedang memuat");
+        byte[] layout = Wire.ints(Wire.LAYOUT, 720, 1568, 720, 1568);
+        check(layout.length == 17 && layout[0] == Wire.LAYOUT && java.nio.ByteBuffer.wrap(layout).getInt(13) == 1568, "susunan split");
+        check(Wire.size(720, 1568) && !Wire.size(0, 1568) && !Wire.size(720, 5000), "ukuran split");
         Wire.Pace pace = new Wire.Pace(4_000_000);
         check(pace.next(0, 0, false) == 4_000_000 && pace.next(0, 0, true) == 2_000_000 && pace.next(1, 2_000_000, true) == 1_500_000, "laju turun");
         for (int i = 0; i < 20; i++) pace.next(1, 0, true);

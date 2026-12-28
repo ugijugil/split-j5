@@ -82,7 +82,8 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 1. Pastikan mobil di P, lalu ketuk **Buka YouTube** di bilah bawah peta.
 2. Ketuk **Tutup YouTube** untuk kembali ke peta penuh. Tombol Kembali J5 berlaku untuk bagian yang terakhir disentuh.
 
-3. Ketuk **Perbesar peta** supaya peta memakai dua pertiga layar, atau **Sama besar** untuk membagi dua. Pilihan terakhir diingat.
+3. Ketuk **Perbesar peta** supaya peta memakai dua pertiga layar, atau **Sama besar** untuk membagi dua. Ketuk **Kiri-kanan**
+   supaya peta di kiri dan YouTube di kanan, atau **Atas-bawah** untuk kembali. Pilihan terakhir diingat.
 
 - YouTube hanya tampil selama posisi P terbaca dan kecepatannya 0. Bila tidak lagi, YouTube ditutup dan dijeda sendiri. Batas ini tidak bisa dimatikan.
 - Posisi P dibaca lewat ADB di dalam J5, jadi ADB di J5 harus aktif. Kunci ADB di Gesture J5 tidak mengganggu, karena jalur lokal tetap dibuka.
@@ -104,7 +105,11 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 > 1-9 gambar/detik dengan jeda sampai 2,5 detik, karena HP mengirim lebih banyak daripada kemampuan hotspot. Sekarang kualitas gambar
 > turun otomatis saat jaringan tersendat dan naik lagi saat lancar. **Untuk split tanpa kabel, pilih hotspot 5 GHz**; J5 menangkap jaringan 5 GHz.
 > Versi ini juga memastikan YouTube dijeda saat ditutup, termasuk bila videonya sedang memuat. Pengguna memastikan split lancar
-> dan suaranya berhenti. Belum diuji: 0.15 lewat kabel dan hotspot 5 GHz.
+> dan suaranya berhenti. Belum diuji: 0.15 lewat kabel.
+
+> Versi 0.16 menambah susunan kiri-kanan, diuji saat parkir: berganti susunan beberapa kali, pilihan diingat, dan YouTube tertutup
+> saat pembaca posisi P dimatikan. Menyentuh peta dan YouTube pada susunan ini belum diuji. Lebar selalu dibagi dua.
+> Uji ini lewat hotspot 5 GHz: saat split, peta 24-59 dan video 27-56 gambar/detik, jeda jaringan rata-rata 2-17 ms.
 
 ### Setelah HP di-restart
 

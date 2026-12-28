@@ -191,7 +191,7 @@ public final class PhoneServer {
 
     /** Berjalan di thread LAYOUT, satu per satu. */
     private static void openSecond(int w, int h) {
-        if (second != null) { second.height(h); return; }     // hanya ganti ukuran
+        if (second != null) { second.size(w, h); return; }     // hanya ganti ukuran
         try {
             if (!shell("cmd", "package", "path", YOUTUBE).startsWith("package:")) throw new IOException("YouTube tidak ada di HP");
             Screen s = new Screen(true, w, h, DPI2);
@@ -286,10 +286,10 @@ public final class PhoneServer {
         final int id;
         volatile int width, height;
         volatile boolean closed, sync;
-        private volatile int wanted;      // tinggi yang diminta J5, sebelum diperkecil
+        private volatile int wanted;      // ukuran yang diminta J5 (lebar << 16 | tinggi), sebelum diperkecil
         private int asked, used;
         private float scale;
-        private final int fullWidth, dpi;
+        private final int dpi;
         private final VirtualDisplay vd;
         private MediaCodec codec;
         private Surface surface;
@@ -302,12 +302,12 @@ public final class PhoneServer {
 
         Screen(boolean second, int w, int h, int dpi) throws Exception {
             this.second = second;
-            fullWidth = w;
-            asked = wanted = h;
+            size(w, h);
+            asked = wanted;
             // Sebagian encoder tidak sanggup ukuran penuh, jadi dicoba lebih kecil.
             for (float f : new float[]{1f, 0.75f, 0.5f}) {
                 scale = f;
-                if (start(h)) break;
+                if (start(w, h)) break;
             }
             if (codec == null) throw new IOException("encoder HP tidak mendukung ukuran ini");
             this.dpi = Math.max(120, (int) (dpi * scale));
@@ -318,8 +318,8 @@ public final class PhoneServer {
             Log.i(TAG, "layar virtual " + id + (second ? " kedua " : " ") + width + "x" + height + " dpi " + this.dpi);
         }
 
-        private boolean start(int h) throws IOException {
-            int w1 = (int) (fullWidth * scale) & ~15, h1 = (int) (h * scale) & ~15;
+        private boolean start(int w, int h) throws IOException {
+            int w1 = (int) (w * scale) & ~15, h1 = (int) (h * scale) & ~15;
             MediaCodec c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
             try {
                 c.configure(format(w1, h1), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -336,16 +336,15 @@ public final class PhoneServer {
             }
         }
 
-        void height(int h) { wanted = h; }
+        void size(int w, int h) { wanted = w << 16 | h; }
 
         /** Layar virtualnya tetap sama, jadi aplikasi di dalamnya hanya menata ulang tampilannya. */
         private void resize() throws IOException {
             dropOld();
             MediaCodec before = codec;
             Surface beforeSurface = surface;
-            int h = wanted;
-            asked = h;
-            if (!start(h)) throw new IOException("encoder HP menolak ukuran split");
+            asked = wanted;
+            if (!start(asked >>> 16, asked & 0xFFFF)) throw new IOException("encoder HP menolak ukuran split");
             vd.resize(width, height, dpi);
             vd.setSurface(surface);
             old = before;
@@ -555,10 +554,10 @@ public final class PhoneServer {
             }
             if (kind == Wire.PARKED) { parkedAt = lastSeen; continue; }
             if (kind == Wire.LAYOUT) {
-                int h = in.readInt(), h2 = in.readInt();
-                if (h < 320 || h > 4096 || h2 != 0 && (h2 < 320 || h2 > 4096)) throw new IOException("ukuran split tidak sah");
-                map.height(h);
-                if (h2 > 0) LAYOUT.execute(() -> openSecond(map.fullWidth, h2));
+                int w = in.readInt(), h = in.readInt(), w2 = in.readInt(), h2 = in.readInt();
+                if (!Wire.size(w, h) || h2 != 0 && !Wire.size(w2, h2)) throw new IOException("ukuran split tidak sah");
+                map.size(w, h);
+                if (h2 > 0) LAYOUT.execute(() -> openSecond(w2, h2));
                 else {
                     Screen s = second;
                     if (s != null) s.closed = true;       // gambar langsung berhenti; sisanya dibereskan di belakang

@@ -39,9 +39,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final String USB_OK = "id.petaj5.USB_OK";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static final int BAR = 96, PILL = 72;
-    private LinearLayout column;
+    private FrameLayout column;            // peta, tombol, dan YouTube; letaknya diatur place()
+    private View bar;
     private SurfaceView screen, lower;     // peta, dan YouTube saat split
-    private Button toggle, size;
+    private Button toggle, size, side;
     private TextView note;
     private Parking parking;               // berjalan selama split diminta atau terbuka
     private boolean lowerTouched;
@@ -99,22 +100,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (session != null) session.touch(e, v.getWidth(), v.getHeight(), false);
             return true;
         });
-        column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
+        column = new FrameLayout(this);
         root.addView(column, new FrameLayout.LayoutParams(-1, -1));
-        column.addView(screen, new LinearLayout.LayoutParams(-1, 0, 1));
-        column.addView(bar(), new LinearLayout.LayoutParams(-1, BAR));
+        column.addView(screen);
+        column.addView(bar = bar());
         lower = new SurfaceView(this);
         lower.setVisibility(View.GONE);
         lower.getHolder().addCallback(new SurfaceHolder.Callback() {
-            private int shown;        // tinggi yang terakhir dikirim ke HP; 0 = belum
+            private int shown;        // ukuran yang terakhir dikirim ke HP; 0 = belum
             @Override public void surfaceCreated(SurfaceHolder h) { shown = 0; }
             @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
-                if (shown == hh || session == null || parking == null || parking.lost) return;
+                int now = w << 16 | hh;
+                if (shown == now || session == null || parking == null || parking.lost) return;
                 boolean first = shown == 0;
-                shown = hh;
-                if (!first) { session.divide(fullHeight() - hh, hh); return; }
-                session.split(h.getSurface(), fullHeight() - hh, hh);
+                shown = now;
+                int mapW = sideways() ? column.getWidth() - w : w, mapH = sideways() ? hh : fullHeight() - hh;
+                if (!first) { session.divide(mapW, mapH, w, hh); return; }
+                session.split(h.getSurface(), mapW, mapH, w, hh);
                 media.useBluetooth(getApplicationContext());
             }
             @Override public void surfaceDestroyed(SurfaceHolder h) { if (session != null) session.unsplit(); }
@@ -124,7 +126,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (session != null) session.touch(e, v.getWidth(), v.getHeight(), true);
             return true;
         });
-        column.addView(lower, new LinearLayout.LayoutParams(-1, 0));
+        column.addView(lower);
+        place(false);
         Vsync.period = (long) (1e9 / getDisplay().getRefreshRate());
 
         panel = new LinearLayout(this);
@@ -272,14 +275,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         toggle.setOnClickListener(v -> { if (parking == null) openSplit(); else closeSplit(null); });
         b.addView(toggle, new LinearLayout.LayoutParams(-2, PILL));
         size = pill();
-        size.setVisibility(View.GONE);
         size.setOnClickListener(v -> {
             prefs().edit().putBoolean("petaBesar", !bigMap()).apply();
-            if (parking != null) lowerHeight(splitHeight());
+            if (lower.getVisibility() == View.VISIBLE) place(true);
         });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, PILL);
-        p.leftMargin = 16;
-        b.addView(size, p);
+        side = pill();
+        side.setOnClickListener(v -> {
+            prefs().edit().putBoolean("kiriKanan", !sideways()).apply();
+            if (lower.getVisibility() == View.VISIBLE) place(true);
+        });
+        for (Button x : new Button[]{side, size}) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, PILL);
+            p.leftMargin = 16;
+            b.addView(x, p);
+        }
         note = new TextView(this);
         note.setTextSize(24);
         note.setTextColor(0xFFB5BDC2);
@@ -295,7 +304,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean bigMap() { return prefs().getBoolean("petaBesar", false); }
 
-    /** Tinggi YouTube: setengah, atau sepertiga bila peta dibesarkan. */
+    /** Peta di kiri dan YouTube di kanan, bukan atas-bawah. */
+    private boolean sideways() { return prefs().getBoolean("kiriKanan", false); }
+
+    /** Tinggi YouTube pada susunan atas-bawah: setengah, atau sepertiga bila peta dibesarkan. */
     private int splitHeight() { return fullHeight() / (bigMap() ? 3 : 2) & ~15; }
 
     /** Video hanya dibuka setelah posisi P terbaca, dan ditutup begitu tidak lagi. */
@@ -311,7 +323,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 s.parked();
                 if (opened) return;
                 opened = true;
-                runOnUiThread(() -> { if (parking == me[0]) { say(""); lowerHeight(splitHeight()); } });
+                runOnUiThread(() -> { if (parking == me[0]) { say(""); place(true); } });
             }
             @Override public void lost(String reason) {
                 s.unsplit();      // tidak menunggu thread utama
@@ -329,16 +341,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (reason == null) say("");
         toggleClosed();
         lowerTouched = false;
-        lowerHeight(0);
+        place(false);
     }
 
-    private void lowerHeight(int h) {
+    /** Menata peta, tombol, dan YouTube menurut susunan yang dipilih. */
+    private void place(boolean split) {
+        boolean lr = sideways();
         if (bigMap()) style(size, "Sama besar", R.drawable.ic_equal, R.color.tonal, R.color.on_tonal);
         else style(size, "Perbesar peta", R.drawable.ic_enlarge, R.color.tonal, R.color.on_tonal);
-        size.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
-        lower.getLayoutParams().height = h;
-        lower.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
-        lower.requestLayout();
+        if (lr) style(side, "Atas-bawah", R.drawable.ic_equal, R.color.tonal, R.color.on_tonal);
+        else style(side, "Kiri-kanan", R.drawable.ic_columns, R.color.tonal, R.color.on_tonal);
+        side.setVisibility(split ? View.VISIBLE : View.GONE);
+        size.setVisibility(split && !lr ? View.VISIBLE : View.GONE);
+        lower.setVisibility(split ? View.VISIBLE : View.GONE);
+
+        int h = split && !lr ? splitHeight() : 0, w = split && lr ? column.getWidth() / 2 & ~15 : 0;
+        FrameLayout.LayoutParams map = new FrameLayout.LayoutParams(-1, -1), buttons = new FrameLayout.LayoutParams(-1, BAR, Gravity.BOTTOM);
+        map.bottomMargin = BAR + h;
+        map.rightMargin = w;
+        buttons.bottomMargin = h;
+        screen.setLayoutParams(map);
+        bar.setLayoutParams(buttons);
+        FrameLayout.LayoutParams video = lr ? new FrameLayout.LayoutParams(w, -1, Gravity.RIGHT) : new FrameLayout.LayoutParams(-1, h, Gravity.BOTTOM);
+        if (lr) video.bottomMargin = BAR;
+        lower.setLayoutParams(video);
     }
 
     private void say(String t) {
