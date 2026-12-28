@@ -161,7 +161,7 @@ public final class PhoneServer {
 
     /** Berjalan di thread LAYOUT, satu per satu. */
     private static void openSecond(int w, int h) {
-        if (second != null) return;
+        if (second != null) { second.height(h); return; }     // hanya ganti ukuran
         try {
             if (!shell("cmd", "package", "path", YOUTUBE).startsWith("package:")) throw new IOException("YouTube tidak ada di HP");
             Screen s = new Screen(true, w, h, DPI2);

@@ -131,7 +131,10 @@ final class Session {
     // ---- layar kedua ----
 
     /** Menampilkan layar kedua setinggi secondH, dan mengecilkan peta menjadi mapH. */
-    void split(Surface s, int mapH, int secondH) { second.attach(s); put(Wire.ints(Wire.LAYOUT, mapH, secondH), false); }
+    void split(Surface s, int mapH, int secondH) { second.attach(s); divide(mapH, secondH); }
+
+    /** Mengganti pembagian tinggi selama layar kedua terbuka. */
+    void divide(int mapH, int secondH) { put(Wire.ints(Wire.LAYOUT, mapH, secondH), false); }
 
     /** Menutup layar kedua. Boleh dipanggil dari thread mana saja; setelah kembali, tidak ada lagi gambar yang ditampilkan. */
     void unsplit() { second.detach(); put(Wire.ints(Wire.LAYOUT, height, 0), false); }

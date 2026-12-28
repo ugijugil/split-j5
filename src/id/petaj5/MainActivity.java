@@ -40,7 +40,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int BAR = 96;
     private LinearLayout column;
     private SurfaceView screen, lower;     // peta, dan YouTube saat split
-    private Button toggle;
+    private Button toggle, size;
     private TextView note;
     private Parking parking;               // berjalan selama split diminta atau terbuka
     private boolean lowerTouched;
@@ -106,11 +106,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         lower = new SurfaceView(this);
         lower.setVisibility(View.GONE);
         lower.getHolder().addCallback(new SurfaceHolder.Callback() {
-            private boolean shown;
-            @Override public void surfaceCreated(SurfaceHolder h) { shown = false; }
+            private int shown;        // tinggi yang terakhir dikirim ke HP; 0 = belum
+            @Override public void surfaceCreated(SurfaceHolder h) { shown = 0; }
             @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
-                if (shown || session == null || parking == null || parking.lost) return;
-                shown = true;
+                if (shown == hh || session == null || parking == null || parking.lost) return;
+                boolean first = shown == 0;
+                shown = hh;
+                if (!first) { session.divide(fullHeight() - hh, hh); return; }
                 session.split(h.getSurface(), fullHeight() - hh, hh);
                 media.useBluetooth(getApplicationContext());
             }
@@ -271,6 +273,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         toggle.setText("Buka YouTube");
         toggle.setOnClickListener(v -> { if (parking == null) openSplit(); else closeSplit(null); });
         b.addView(toggle, new LinearLayout.LayoutParams(360, -1));
+        size = new Button(this);
+        size.setAllCaps(false);
+        size.setTextSize(26);
+        size.setVisibility(View.GONE);
+        size.setOnClickListener(v -> {
+            prefs().edit().putBoolean("petaBesar", !bigMap()).apply();
+            if (parking != null) lowerHeight(splitHeight());
+        });
+        b.addView(size, new LinearLayout.LayoutParams(300, -1));
         note = new TextView(this);
         note.setTextSize(24);
         note.setTextColor(0xFFB5BDC2);
@@ -281,6 +292,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** Tinggi peta saat tidak split. */
     private int fullHeight() { return column.getHeight() - BAR; }
+
+    private boolean bigMap() { return prefs().getBoolean("petaBesar", false); }
+
+    /** Tinggi YouTube: setengah, atau sepertiga bila peta dibesarkan. */
+    private int splitHeight() { return fullHeight() / (bigMap() ? 3 : 2) & ~15; }
 
     /** Video hanya dibuka setelah posisi P terbaca, dan ditutup begitu tidak lagi. */
     private void openSplit() {
@@ -295,7 +311,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 s.parked();
                 if (opened) return;
                 opened = true;
-                runOnUiThread(() -> { if (parking == me[0]) { say(""); lowerHeight((fullHeight() / 2) & ~15); } });
+                runOnUiThread(() -> { if (parking == me[0]) { say(""); lowerHeight(splitHeight()); } });
             }
             @Override public void lost(String reason) {
                 s.unsplit();      // tidak menunggu thread utama
@@ -317,6 +333,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void lowerHeight(int h) {
+        size.setText(bigMap() ? "Sama besar" : "Perbesar peta");
+        size.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
         lower.getLayoutParams().height = h;
         lower.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
         lower.requestLayout();

@@ -82,6 +82,8 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 1. Pastikan mobil di P, lalu ketuk **Buka YouTube** di bilah bawah peta.
 2. Ketuk **Tutup YouTube** untuk kembali ke peta penuh. Tombol Kembali J5 berlaku untuk bagian yang terakhir disentuh.
 
+3. Ketuk **Perbesar peta** supaya peta memakai dua pertiga layar, atau **Sama besar** untuk membagi dua. Pilihan terakhir diingat.
+
 - YouTube hanya tampil selama posisi P terbaca dan kecepatannya 0. Bila tidak lagi, YouTube ditutup dan dijeda sendiri. Batas ini tidak bisa dimatikan.
 - Posisi P dibaca lewat ADB di dalam J5, jadi ADB di J5 harus aktif. Kunci ADB di Gesture J5 tidak mengganggu, karena jalur lokal tetap dibuka.
 - Saat YouTube dibuka, J5 memilih Bluetooth sebagai sumber suara dan memutar media terakhir di HP. Tanpa itu J5 menjeda HP terus-menerus.
@@ -94,6 +96,9 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 > Saat navigasi aktif dan mobil diam, peta di split terukur sekitar 13 gambar/detik karena petanya hampir tidak berubah: sekitar 10 di
 > antaranya pengulangan gambar yang sama (tiap 100 ms). Begitu peta bergerak, angkanya naik sampai 52 dengan video tetap 23.
 > **Belum diuji:** kelancaran peta saat mobil berjalan, split lewat hotspot, dan pemakaian lama.
+
+> Versi 0.13 diuji 28 Desember 2026 saat parkir lewat kabel: ukuran diganti berulang kali tanpa membuka ulang video, dan YouTube tetap
+> tertutup saat pembaca posisi P dimatikan. Daftar video YouTube pada ukuran kecil belum dilihat; yang diuji video layar penuh.
 
 ### Setelah HP di-restart
 
