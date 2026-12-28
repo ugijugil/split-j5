@@ -1,6 +1,6 @@
 # Peta J5 (prototipe)
 
-Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. Belum ada split screen atau YouTube.
+Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. Saat mobil di P, YouTube dari HP bisa dibuka di bawah peta.
 Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil bila HP
 tersambung lewat Bluetooth **dan** sumber Media di J5 adalah Bluetooth. Pilih Bluetooth di Media J5 dulu; dengan begitu musik
 dan suara Gemini terdengar dari speaker mobil.
@@ -16,7 +16,7 @@ dan suara Gemini terdengar dari speaker mobil.
 - Aplikasi hanya dipasang di J5. Di HP tidak ada aplikasi yang dipasang.
 - J5 menyambung ke HP lewat ADB, menyalin dirinya ke `/data/local/tmp/peta-j5.apk`, lalu menjalankannya sementara.
 - Maps dibuka di layar virtual, jadi layar utama HP tetap bisa dipakai.
-- Aplikasi lain yang terbuka di layar J5 langsung diganti kembali oleh Maps. Ini mencegah video tampil saat mobil berjalan.
+- Aplikasi lain yang terbuka di layar peta langsung diganti kembali oleh Maps. Ini mencegah video tampil saat mobil berjalan.
 
 - Selama Peta J5 terbuka, Android Auto di HP dihentikan. Kalau tidak, Maps hanya menampilkan daftar arah tanpa peta.
   Setelah Peta J5 ditutup, Android Auto boleh tersambung lagi; mungkin kabelnya perlu dicolok ulang.
@@ -76,6 +76,21 @@ Untuk kembali, buka Peta J5. Bila HP dicabut dan dicolok lagi setelah lebih dari
 3. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan".
 
 Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di J5.
+
+### YouTube di bawah peta (split)
+
+1. Pastikan mobil di P, lalu ketuk **Buka YouTube** di bilah bawah peta.
+2. Ketuk **Tutup YouTube** untuk kembali ke peta penuh. Tombol Kembali J5 berlaku untuk bagian yang terakhir disentuh.
+
+- YouTube hanya tampil selama posisi P terbaca dan kecepatannya 0. Bila tidak lagi, YouTube ditutup dan dijeda sendiri. Batas ini tidak bisa dimatikan.
+- Posisi P dibaca lewat ADB di dalam J5, jadi ADB di J5 harus aktif. Kunci ADB di Gesture J5 tidak mengganggu, karena jalur lokal tetap dibuka.
+- Saat YouTube dibuka, J5 memilih Bluetooth sebagai sumber suara dan memutar media terakhir di HP. Tanpa itu J5 menjeda HP terus-menerus.
+- Pengaman di HP terpisah: bila J5 berhenti memberi kabar "masih parkir" selama 2 detik, HP menutup videonya sendiri.
+- Bila gambar video hitam tetapi suaranya jalan, buka video lain. Ini terlihat sekali saat uji dan sebabnya belum diketahui.
+
+> Versi 0.12 diuji 28 Desember 2026 saat parkir, Galaxy Z Fold8 (Android 17) lewat kabel, HP terkunci. Pembaca posisi P yang sengaja
+> dibekukan menutup YouTube dalam 1,1 detik; yang dimatikan, sekitar 0,1 detik. **Belum diuji: tuas benar-benar dipindah dari P**,
+> HP dalam keadaan terbuka, lewat hotspot, dan pemakaian lama.
 
 ### Setelah HP di-restart
 

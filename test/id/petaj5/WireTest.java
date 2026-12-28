@@ -38,7 +38,7 @@ public final class WireTest {
         check(threw, "teks galat shell harus ditolak");
 
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(
-                new Wire.Touch(261, new int[]{0, 7}, new float[]{.25f, 2f}, new float[]{Float.NaN, .5f}).encode()));
+                new Wire.Touch(261, new int[]{0, 7}, new float[]{.25f, 2f}, new float[]{Float.NaN, .5f}).encode(false)));
         check(in.readUnsignedByte() == Wire.TOUCH, "jenis sentuh");
         Wire.Touch t = Wire.Touch.read(in);
         check(t.action == 261 && t.id[1] == 7 && t.x[0] == .25f && t.x[1] == 1 && t.y[0] == 0 && t.y[1] == .5f && in.available() == 0, "sentuh");
@@ -61,6 +61,18 @@ public final class WireTest {
         check(Wire.owns(addrs, "10.78.154.195") && !Wire.owns(addrs, "10.78.154.19") && !Wire.owns(addrs, "10.78.154.255") && !Wire.owns(addrs, ""), "alamat milik HP");
         check(Wire.keyFrame(new byte[]{0, 0, 0, 1, 0x65, 9}) && Wire.keyFrame(new byte[]{0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x68, 1, 0, 0, 1, 0x25, 1})
                 && !Wire.keyFrame(new byte[]{0, 0, 0, 1, 0x41, 0, 0, 1, 0x65}) && !Wire.keyFrame(new byte[]{0, 0, 1}), "gambar utuh");
+        String gear = "{.timestamp = 7606899000, .areaId = 0, .prop = 557846597, .status = AVAILABLE, .value = {.int32Values = [1]{1}, .floatValues = [0]{}}}\n",
+                speed = "{.timestamp = 0, .areaId = 0, .prop = 557847519, .status = AVAILABLE, .value = {.int32Values = [1]{0}, .floatValues = [0]{}}}\n";
+        check(Wire.parked(gear + speed), "parkir");
+        for (String no : new String[]{"", gear, speed, gear.replace("{1}", "{2}") + speed, gear.replace("{1}", "{10}") + speed, gear.replace("{1}", "{-1}") + speed,
+                gear.replace("7606899000", "0") + speed, gear + speed.replace("]{0}, .f", "]{5}, .f"), gear.replace("AVAILABLE", "UNAVAILABLE") + speed,
+                gear.replace("557846597", "557846598") + speed, "error: could not find service\n"}) check(!Wire.parked(no), "bukan parkir: " + no);
+        String ms = "  package=a.b\n state=PlaybackState {state=%s, x}\n  package=a.b.c\n state=PlaybackState {state=PLAYING(3), x}\n";
+        check(Wire.playing(String.format(ms, "PLAYING(3)"), "a.b") && !Wire.playing(String.format(ms, "PAUSED(2)"), "a.b")
+                && !Wire.playing("package=a.b\npackage=c\nstate=PlaybackState {state=PLAYING", "a.b"), "sedang memutar");
+        Vsync.last = 1_000_000_000L; Vsync.period = 16_000_000;
+        check(Vsync.next(1_001_000_000L, 0) == 1_016_000_000L && Vsync.next(1_013_000_000L, 0) == 1_032_000_000L, "penyegaran berikutnya");
+        check(Vsync.next(1_001_000_000L, 1_016_000_000L) == 1_032_000_000L && Vsync.next(3_000_000_000L, 0) == 3_000_000_000L, "gambar berurutan");
         byte[] ping = Wire.ping(123456789012L);
         check(ping[0] == Wire.PING && java.nio.ByteBuffer.wrap(ping, 1, 8).getLong() == 123456789012L, "ping");
         auth();

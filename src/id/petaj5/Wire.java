@@ -14,11 +14,14 @@ import java.util.regex.Pattern;
  *   Lewat TCP langsung, atau aliran "tcp:" ADB bila memakai kabel: J5 mengirim token, lalu
  *     HP ke J5: MAGIC, lebar, tinggi, lalu frame [panjang][jenis][isi]. Panjang 0 = tanda hidup.
  *     J5 ke HP: [jenis][isi], lihat TOUCH, BACK, PING.
+ *   Layar kedua (split) memakai jenis berakhiran 2. SIZE dan SIZE2 mendahului gambar setiap kali ukurannya berganti.
  */
 final class Wire {
     static final int MAGIC = 0x4a355031;                       // "J5P1"
-    static final int DATA = 0, CONFIG = 1, ERROR = 2, PONG = 3, AUTO = 4;  // jenis frame dari HP
-    static final int TOUCH = 1, BACK = 2, PING = 3, SYNC = 4, LEAVE = 5;            // jenis pesan dari J5
+    static final int DATA = 0, CONFIG = 1, ERROR = 2, PONG = 3, AUTO = 4,   // jenis frame dari HP
+            SIZE = 5, DATA2 = 6, CONFIG2 = 7, SIZE2 = 8, ENDED2 = 9;
+    static final int TOUCH = 1, BACK = 2, PING = 3, SYNC = 4, LEAVE = 5,            // jenis pesan dari J5
+            LAYOUT = 6, PARKED = 7, TOUCH2 = 8, BACK2 = 9;
     static final int MAX_FRAME = 8 * 1024 * 1024, MAX_FINGERS = 10, TOKEN = 16;
 
     interface Frames {
@@ -76,11 +79,11 @@ final class Wire {
         final float[] x, y;
         Touch(int action, int[] id, float[] x, float[] y) { this.action = action; this.id = id; this.x = x; this.y = y; }
 
-        byte[] encode() {
+        byte[] encode(boolean second) {
             try {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 DataOutputStream d = new DataOutputStream(b);
-                d.writeByte(TOUCH);
+                d.writeByte(second ? TOUCH2 : TOUCH);
                 d.writeInt(action);
                 d.writeByte(id.length);
                 for (int i = 0; i < id.length; i++) { d.writeByte(id[i]); d.writeFloat(x[i]); d.writeFloat(y[i]); }
@@ -116,6 +119,36 @@ final class Wire {
 
     /** PING membawa jam J5, yang dikembalikan HP apa adanya untuk mengukur waktu bolak-balik. */
     static byte[] ping(long nanos) { return ByteBuffer.allocate(9).put((byte) PING).putLong(nanos).array(); }
+
+    /** Apakah pkg sedang memutar media menurut "dumpsys media_session". */
+    static boolean playing(String dump, String pkg) {
+        for (int i = 0; (i = dump.indexOf("package=" + pkg, i)) >= 0; i++) {
+            int e = i + 8 + pkg.length();
+            if (e < dump.length() && (dump.charAt(e) == '.' || Character.isLetterOrDigit(dump.charAt(e)))) continue;
+            int next = dump.indexOf("package=", i + 8), state = dump.indexOf("state=PlaybackState", i);
+            if (state >= 0 && (next < 0 || state < next) && dump.startsWith("state=PlaybackState {state=PLAYING", state)) return true;
+        }
+        return false;
+    }
+
+    static byte[] ints(int kind, int a, int b) { return ByteBuffer.allocate(9).put((byte) kind).putInt(a).putInt(b).array(); }
+
+    static final int GEAR = 557846597, SPEED = 557847519;     // properti pabrikan J5; gigi 1 = P
+
+    /**
+     * Apakah mobil parkir menurut keluaran "lshal debug ... --get" untuk GEAR dan SPEED. Hanya benar bila gigi terbaca P dari
+     * mobil (timestamp 0 berarti belum pernah diisi) dan kecepatan 0. Keluaran yang tidak dikenali dianggap tidak parkir.
+     */
+    static boolean parked(String out) {
+        Matcher g = property(out, GEAR), s = property(out, SPEED);
+        return g != null && s != null && !g.group(1).equals("0") && g.group(2).equals("1") && s.group(2).equals("0");
+    }
+
+    private static Matcher property(String out, int id) {
+        Matcher m = Pattern.compile("\\{\\.timestamp = (\\d+), \\.areaId = 0, \\.prop = " + id
+                + ", \\.status = AVAILABLE, \\.value = \\{\\.int32Values = \\[1\\]\\{(-?\\d+)\\}").matcher(out);
+        return m.find() ? m : null;
+    }
 
     private static final Pattern ROOT = Pattern.compile("^\\s*(?:RootTask|Stack) id=(\\d+)");
 

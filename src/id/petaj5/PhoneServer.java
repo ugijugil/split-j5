@@ -44,6 +44,8 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -55,24 +57,31 @@ import java.util.concurrent.TimeUnit;
 @SuppressLint({"PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi", "DiscouragedPrivateApi"})
 public final class PhoneServer {
     private static final String TAG = "PetaJ5", MAPS = "com.google.android.apps.maps",
-            AUTO = "com.google.android.projection.gearhead";
+            AUTO = "com.google.android.projection.gearhead", YOUTUBE = "com.google.android.youtube";
     /** Dialog izin, masuk akun, pencarian suara, dan Gemini dipakai oleh Maps sendiri. */
     private static final List<String> ALLOWED = Arrays.asList(MAPS, "com.google.android.permissioncontroller",
             "com.android.permissioncontroller", "com.google.android.gms", "com.google.android.googlequicksearchbox",
             "com.google.android.apps.bard");
+    private static final List<String> ALLOWED2 = Arrays.asList(YOUTUBE, "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller", "com.google.android.gms");
     private static final long SILENCE_MS = 8000;       // J5 mengirim PING tiap detik
+    private static final long PARKED_MS = 2000;        // J5 mengirim PARKED beberapa kali tiap detik selama mobil di P
+    private static final int DPI2 = 200;               // YouTube memakai tampilan tablet
 
     private static DataOutputStream out;
     private static volatile Pocket pocket;
-    private static volatile MediaCodec encoder;
+    private static Screen map;
+    private static volatile Screen second;
+    private static volatile long parkedAt;
+    private static Context shell;
+    private static final ExecutorService LAYOUT = Executors.newSingleThreadExecutor();
     private static volatile boolean autoStopped, leaving;
     private static volatile long lastSeen;
-    private static int display, width, height, fps, bitrate;
+    private static int fps, bitrate;
     private static InputStream in;
     private static boolean streaming, sentSize;
     private static Object input;
     private static Method inject, setDisplay;
-    private static long downTime;
 
     public static void main(String[] a) {
         out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(FileDescriptor.out), 64 * 1024));
@@ -127,38 +136,14 @@ public final class PhoneServer {
     private static void run(int w, int h, int dpi) throws Exception {
         if (w < 320 || h < 320 || w > 4096 || h > 4096) throw new IOException("ukuran layar tidak sah");
         if (Build.VERSION.SDK_INT < 30) throw new IOException("HP butuh Android 11 atau lebih baru");
-        MediaCodec codec = null;
-        Surface surface = null;
-        // Sebagian encoder tidak sanggup ukuran penuh, jadi dicoba lebih kecil.
-        for (float scale : new float[]{1f, 0.75f, 0.5f}) {
-            width = (int) (w * scale) & ~15;
-            height = (int) (h * scale) & ~15;
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-            try {
-                codec.configure(format(), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-                surface = codec.createInputSurface();
-                codec.start();
-                dpi = Math.max(120, (int) (dpi * scale));
-                break;
-            } catch (IllegalArgumentException | IllegalStateException e) {
-                Log.w(TAG, "encoder menolak " + width + "x" + height, e);
-                codec.release();
-                codec = null;
-            }
-        }
-        if (codec == null) throw new IOException("encoder HP tidak mendukung ukuran ini");
-
-        encoder = codec;
-        Context shell = shellContext();
-        VirtualDisplay vd = createDisplay(shell, surface, dpi);
-        display = vd.getDisplay().getDisplayId();
-        Log.i(TAG, "layar virtual " + display + " " + width + "x" + height + " dpi " + dpi);
+        shell = shellContext();
+        map = new Screen(false, w, h, dpi);
         prepareInput();
-        keyboardOnDisplay();
+        keyboardOn(map);
 
         out.writeInt(Wire.MAGIC);
-        out.writeInt(width);
-        out.writeInt(height);
+        out.writeInt(map.width);
+        out.writeInt(map.height);
         out.flush();
         sentSize = true;
         lastSeen = SystemClock.elapsedRealtime();
@@ -169,10 +154,72 @@ public final class PhoneServer {
             pocket = new Pocket(shell);
             thread("saku", pocket::loop);
         } catch (Exception e) { Log.w(TAG, "peta akan ikut mati saat HP dikunci", e); }
-        encode(codec);
+        map.encode();
+    }
+
+    // ---- layar kedua (split) ----
+
+    /** Berjalan di thread LAYOUT, satu per satu. */
+    private static void openSecond(int w, int h) {
+        if (second != null) return;
+        try {
+            if (!shell("cmd", "package", "path", YOUTUBE).startsWith("package:")) throw new IOException("YouTube tidak ada di HP");
+            Screen s = new Screen(true, w, h, DPI2);
+            keyboardOn(s);
+            send(Wire.SIZE2, ByteBuffer.allocate(8).putInt(s.width).putInt(s.height).array());
+            second = s;
+            s.thread = new Thread(() -> {
+                String why = "";
+                try { s.encode(); } catch (Throwable e) { Log.e(TAG, "layar kedua", e); why = reason(e); }
+                if (!s.closed) why = why.isEmpty() ? "J5 tidak lagi memastikan mobil parkir." : why;
+                String r = why;
+                LAYOUT.execute(() -> closeSecond(s, r));
+            }, "layar kedua");
+            s.thread.start();
+            new Thread(() -> { try { keepSecond(s); } catch (Exception e) { Log.w(TAG, "YouTube", e); } }, "youtube").start();
+        } catch (Throwable e) {
+            Log.e(TAG, "layar kedua", e);
+            endSecond("YouTube tidak bisa dibuka: " + reason(e));
+        }
+    }
+
+    /** reason null = diminta J5. */
+    private static void closeSecond(Screen s, String reason) {
+        if (s == null || second != s) return;
+        s.closed = true;
+        try { s.thread.join(1000); } catch (InterruptedException ignored) { }
+        pauseYoutube();      // sebelum layarnya dilepas, karena YouTube pindah ke layar HP
+        s.release();
+        second = null;
+        Log.i(TAG, "layar kedua ditutup" + (reason == null ? "" : ": " + reason));
+        if (reason != null && !reason.isEmpty()) endSecond(reason);
+    }
+
+    private static void endSecond(String reason) {
+        try { send(Wire.ENDED2, reason.getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { }
+    }
+
+    private static void pauseYoutube() {
+        try {
+            if (Wire.playing(shell("dumpsys", "media_session"), YOUTUBE)) shell("cmd", "media_session", "dispatch", "pause");
+        } catch (IOException e) { Log.w(TAG, "YouTube tidak bisa dijeda", e); }
+    }
+
+    private static void keepSecond(Screen s) throws Exception {
+        String component = launcher(YOUTUBE);
+        while (!s.closed) {
+            String top = Wire.topPackage(shell("cmd", "activity", "stack", "list"), s.id);
+            if (!s.closed && (top == null || !ALLOWED2.contains(top))) {
+                Log.i(TAG, "membuka YouTube: " + shell("cmd", "activity", "start-activity", "--display", String.valueOf(s.id),
+                        "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component).trim());
+                SystemClock.sleep(2000);
+            }
+            SystemClock.sleep(500);
+        }
     }
 
     private static void quit() {
+        if (second != null) pauseYoutube();
         Pocket p = pocket;
         if (p != null) p.stop();
         // Tanpa ini Android Auto baru bisa tersambung sendiri lagi setelah dibuka manual (perintahnya ada sejak Android 15).
@@ -180,7 +227,7 @@ public final class PhoneServer {
         Runtime.getRuntime().halt(0);
     }
 
-    private static MediaFormat format() {
+    private static MediaFormat format(int width, int height) {
         MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
         f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         f.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
@@ -198,33 +245,145 @@ public final class PhoneServer {
         return f;
     }
 
-    private static void encode(MediaCodec codec) throws IOException {
-        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        long since = SystemClock.elapsedRealtime(), lag = 0, bytes = 0, block = 0;
-        int n = 0;
-        while (true) {
-            int i = codec.dequeueOutputBuffer(info, 500_000);
-            if (i >= 0) {
-                ByteBuffer b = codec.getOutputBuffer(i);
-                byte[] data = new byte[info.size];
-                b.position(info.offset);
-                b.get(data);
-                codec.releaseOutputBuffer(i, false);
-                if (data.length > 0) {
-                    boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
-                    long t = System.nanoTime();
-                    if (!config) { lag += t / 1000 - info.presentationTimeUs; n++; }
-                    send(config ? Wire.CONFIG : Wire.DATA, data);
-                    block += System.nanoTime() - t;
-                    bytes += data.length;
+    /** Satu layar virtual beserta encodernya. Encoder hanya disentuh oleh thread yang menjalankan encode(). */
+    private static final class Screen {
+        final boolean second;
+        final int id;
+        volatile int width, height;
+        volatile boolean closed, sync;
+        private volatile int wanted;      // tinggi yang diminta J5, sebelum diperkecil
+        private int asked;
+        private float scale;
+        private final int fullWidth, dpi;
+        private final VirtualDisplay vd;
+        private MediaCodec codec;
+        private Surface surface;
+        private MediaCodec old;           // encoder ukuran sebelumnya, dilepas setelah yang baru menghasilkan gambar
+        private Surface oldSurface;
+        private long resizedAt;
+        private boolean released;
+        long downTime;
+        Thread thread;
+
+        Screen(boolean second, int w, int h, int dpi) throws Exception {
+            this.second = second;
+            fullWidth = w;
+            asked = wanted = h;
+            // Sebagian encoder tidak sanggup ukuran penuh, jadi dicoba lebih kecil.
+            for (float f : new float[]{1f, 0.75f, 0.5f}) {
+                scale = f;
+                if (start(h)) break;
+            }
+            if (codec == null) throw new IOException("encoder HP tidak mendukung ukuran ini");
+            this.dpi = Math.max(120, (int) (dpi * scale));
+            VirtualDisplay v;
+            try { v = createDisplay(shell, surface, width, height, this.dpi); } catch (Exception e) { stop(codec, surface); throw e; }
+            vd = v;
+            id = vd.getDisplay().getDisplayId();
+            Log.i(TAG, "layar virtual " + id + (second ? " kedua " : " ") + width + "x" + height + " dpi " + this.dpi);
+        }
+
+        private boolean start(int h) throws IOException {
+            int w1 = (int) (fullWidth * scale) & ~15, h1 = (int) (h * scale) & ~15;
+            MediaCodec c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            try {
+                c.configure(format(w1, h1), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                surface = c.createInputSurface();
+                c.start();
+                codec = c;
+                width = w1;
+                height = h1;
+                return true;
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                Log.w(TAG, "encoder menolak " + w1 + "x" + h1, e);
+                c.release();
+                return false;
+            }
+        }
+
+        void height(int h) { wanted = h; }
+
+        /** Layar virtualnya tetap sama, jadi aplikasi di dalamnya hanya menata ulang tampilannya. */
+        private void resize() throws IOException {
+            dropOld();
+            MediaCodec before = codec;
+            Surface beforeSurface = surface;
+            int h = wanted;
+            asked = h;
+            if (!start(h)) throw new IOException("encoder HP menolak ukuran split");
+            vd.resize(width, height, dpi);
+            vd.setSurface(surface);
+            old = before;
+            oldSurface = beforeSurface;
+            resizedAt = SystemClock.elapsedRealtime();
+            send(second ? Wire.SIZE2 : Wire.SIZE, ByteBuffer.allocate(8).putInt(width).putInt(height).array());
+            Log.i(TAG, "layar " + id + " menjadi " + width + "x" + height);
+        }
+
+        private void dropOld() {
+            if (old != null) stop(old, oldSurface);
+            old = null;
+        }
+
+        private static void stop(MediaCodec c, Surface s) {
+            try { c.stop(); } catch (IllegalStateException ignored) { }
+            c.release();
+            s.release();
+        }
+
+        /** Berjalan sampai layar ditutup. Layar kedua juga berhenti sendiri bila J5 tidak lagi memastikan mobil parkir. */
+        void encode() throws IOException {
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            long since = SystemClock.elapsedRealtime(), lag = 0, bytes = 0, block = 0;
+            int n = 0;
+            while (!closed) {
+                if (second && SystemClock.elapsedRealtime() - parkedAt > PARKED_MS) return;
+                if (wanted != asked) resize();
+                if (sync) {
+                    sync = false;
+                    Bundle b = new Bundle();
+                    b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+                    codec.setParameters(b);
                 }
-                long now = SystemClock.elapsedRealtime();
-                if (now - since >= 5000 && n > 0) {
-                    Log.i(TAG, "kirim " + n * 1000L / (now - since) + " fps, " + bytes * 8 / (now - since) + " kbit/s, encoder "
-                            + lag / n / 1000 + " ms, tertahan jaringan " + block / n / 1000 + " us/frame");
-                    since = now; lag = bytes = block = 0; n = 0;
+                int i = codec.dequeueOutputBuffer(info, 200_000);
+                if (old != null && i < 0 && SystemClock.elapsedRealtime() - resizedAt > 500) {
+                    // Di Samsung, layar virtual kadang dianggap padam setelah ukurannya diganti, terutama saat panel HP belum padam.
+                    boolean off = Pocket.power(id, false), on = Pocket.power(id, true);
+                    Log.w(TAG, "layar " + id + " padam setelah ganti ukuran, dinyalakan lagi " + off + " " + on);
+                    resizedAt = SystemClock.elapsedRealtime();
                 }
-            } else if (i == MediaCodec.INFO_TRY_AGAIN_LATER) send(Wire.DATA, new byte[0]);
+                if (i >= 0) {
+                    dropOld();
+                    ByteBuffer b = codec.getOutputBuffer(i);
+                    byte[] data = new byte[info.size];
+                    b.position(info.offset);
+                    b.get(data);
+                    codec.releaseOutputBuffer(i, false);
+                    if (data.length > 0) {
+                        boolean config = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+                        long t = System.nanoTime();
+                        if (!config) { lag += t / 1000 - info.presentationTimeUs; n++; }
+                        send(second ? config ? Wire.CONFIG2 : Wire.DATA2 : config ? Wire.CONFIG : Wire.DATA, data);
+                        block += System.nanoTime() - t;
+                        bytes += data.length;
+                    }
+                    long now = SystemClock.elapsedRealtime();
+                    if (now - since >= 5000 && n > 0) {
+                        Log.i(TAG, "kirim " + (second ? "kedua " : "") + n * 1000L / (now - since) + " fps, " + bytes * 8 / (now - since) + " kbit/s, encoder "
+                                + lag / n / 1000 + " ms, tertahan jaringan " + block / n / 1000 + " us/frame");
+                        since = now; lag = bytes = block = 0; n = 0;
+                    }
+                } else if (i == MediaCodec.INFO_TRY_AGAIN_LATER) send(Wire.DATA, new byte[0]);
+            }
+        }
+
+        /** Hanya setelah encode() selesai atau tidak akan dipakai lagi. */
+        synchronized void release() {
+            if (released) return;
+            released = true;
+            vd.release();
+            dropOld();
+            stop(codec, surface);
         }
     }
 
@@ -259,7 +418,7 @@ public final class PhoneServer {
 
     // ---- layar virtual ----
 
-    private static VirtualDisplay createDisplay(Context shell, Surface s, int dpi) throws Exception {
+    private static VirtualDisplay createDisplay(Context shell, Surface s, int width, int height, int dpi) throws Exception {
         // PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SUPPORTS_TOUCH | ROTATES_WITH_CONTENT
         int flags = 1 | 1 << 1 | 1 << 3 | 1 << 6 | 1 << 7;
         // TRUSTED | OWN_DISPLAY_GROUP | ALWAYS_UNLOCKED | TOUCH_FEEDBACK_DISABLED: tetap jalan saat HP terkunci
@@ -305,10 +464,10 @@ public final class PhoneServer {
     }
 
     /** Papan ketik muncul di J5, bukan di layar HP. Gagal di sini tidak fatal. */
-    private static void keyboardOnDisplay() {
+    private static void keyboardOn(Screen s) {
         try {
             Object wm = Pocket.service("window", "android.view.IWindowManager");
-            wm.getClass().getMethod("setDisplayImePolicy", int.class, int.class).invoke(wm, display, 0);
+            wm.getClass().getMethod("setDisplayImePolicy", int.class, int.class).invoke(wm, s.id, 0);
         } catch (Throwable e) { Log.w(TAG, "papan ketik tetap di HP", e); }
     }
 
@@ -347,23 +506,38 @@ public final class PhoneServer {
                 throw new EOFException();
             }
             if (kind == Wire.SYNC) {
-                Bundle b = new Bundle();
-                b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-                encoder.setParameters(b);
+                map.sync = true;
                 continue;
             }
-            if (kind == Wire.TOUCH) touch(Wire.Touch.read(in));
-            else if (kind == Wire.BACK) {
+            if (kind == Wire.PARKED) { parkedAt = lastSeen; continue; }
+            if (kind == Wire.LAYOUT) {
+                int h = in.readInt(), h2 = in.readInt();
+                if (h < 320 || h > 4096 || h2 != 0 && (h2 < 320 || h2 > 4096)) throw new IOException("ukuran split tidak sah");
+                map.height(h);
+                if (h2 > 0) LAYOUT.execute(() -> openSecond(map.fullWidth, h2));
+                else {
+                    Screen s = second;
+                    if (s != null) s.closed = true;       // gambar langsung berhenti; sisanya dibereskan di belakang
+                    LAYOUT.execute(() -> closeSecond(second, null));
+                }
+                continue;
+            }
+            Screen s = kind == Wire.TOUCH2 || kind == Wire.BACK2 ? second : map;
+            if (kind == Wire.TOUCH || kind == Wire.TOUCH2) {
+                Wire.Touch t = Wire.Touch.read(in);
+                if (s != null) touch(s, t);
+            } else if (kind == Wire.BACK || kind == Wire.BACK2) {
+                if (s == null) continue;
                 long t = SystemClock.uptimeMillis();
                 for (int act : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP})
-                    inject(new KeyEvent(t, t, act, KeyEvent.KEYCODE_BACK, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
+                    inject(s, new KeyEvent(t, t, act, KeyEvent.KEYCODE_BACK, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
             } else throw new IOException("pesan tidak dikenal " + kind);
         }
     }
 
-    private static void touch(Wire.Touch t) throws Exception {
+    private static void touch(Screen s, Wire.Touch t) throws Exception {
         long now = SystemClock.uptimeMillis();
-        if (t.action == MotionEvent.ACTION_DOWN) downTime = now;
+        if (t.action == MotionEvent.ACTION_DOWN) s.downTime = now;
         int n = t.id.length;
         MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[n];
         MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[n];
@@ -372,18 +546,18 @@ public final class PhoneServer {
             pp[i].id = t.id[i];
             pp[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
             pc[i] = new MotionEvent.PointerCoords();
-            pc[i].x = t.x[i] * (width - 1);
-            pc[i].y = t.y[i] * (height - 1);
+            pc[i].x = t.x[i] * (s.width - 1);
+            pc[i].y = t.y[i] * (s.height - 1);
             pc[i].pressure = 1;
             pc[i].size = 1;
         }
-        MotionEvent e = MotionEvent.obtain(downTime, now, t.action, n, pp, pc, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
-        inject(e);
+        MotionEvent e = MotionEvent.obtain(s.downTime, now, t.action, n, pp, pc, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        inject(s, e);
         e.recycle();
     }
 
-    private static void inject(InputEvent e) throws Exception {
-        setDisplay.invoke(e, display);
+    private static void inject(Screen s, InputEvent e) throws Exception {
+        setDisplay.invoke(e, s.id);
         Object ok = inject.getParameterCount() == 2 ? inject.invoke(input, e, 0) : inject.invoke(input, e, 0, -1);
         if (Boolean.FALSE.equals(ok)) Log.w(TAG, "HP menolak sentuhan");
     }
@@ -395,16 +569,20 @@ public final class PhoneServer {
         Log.i(TAG, "J5 tidak terdengar lagi");
     }
 
+    private static String launcher(String pkg) throws IOException {
+        for (String line : shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+                "-c", "android.intent.category.LAUNCHER", pkg).split("\n"))
+            if (line.trim().startsWith(pkg + "/")) return line.trim();
+        throw new IOException((pkg.equals(MAPS) ? "Google Maps" : "YouTube") + " tidak ada di HP");
+    }
+
     /**
-     * Prototipe ini hanya untuk peta. Bila Maps tertutup, atau tautan membuka aplikasi lain (misalnya video)
+     * Layar peta hanya untuk peta. Bila Maps tertutup, atau tautan membuka aplikasi lain (misalnya video)
      * di layar J5, Maps dibawa kembali ke depan.
      */
     private static void keepMaps(Context shell) throws Exception {
-        String component = null;
-        for (String line : shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
-                "-c", "android.intent.category.LAUNCHER", MAPS).split("\n"))
-            if (line.trim().startsWith(MAPS + "/")) component = line.trim();
-        if (component == null) throw new IOException("Google Maps tidak ada di HP");
+        String component = launcher(MAPS);
+        int display = map.id;
         String[] open = {"cmd", "activity", "start-activity", "--display", String.valueOf(display), "-a", "android.intent.action.VIEW",
                 "-n", component, "-d"};
         LinkCatcher catcher = new LinkCatcher(MAPS);

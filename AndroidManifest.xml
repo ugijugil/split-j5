@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="id.petaj5" android:versionCode="11" android:versionName="0.11">
+    package="id.petaj5" android:versionCode="12" android:versionName="0.12">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="31" />
     <!-- INTERNET untuk ADB ke HP di jaringan yang sama; WIFI_STATE untuk menebak alamat hotspot HP. -->
     <!-- Mengetahui apakah yang menutupi peta memang Android Auto; diberikan oleh pasang.sh -->
@@ -11,6 +11,8 @@
     <!-- Untuk kembali ke depan setelah tertutup Android Auto; diberikan oleh pasang.sh. Tidak ada jendela melayang. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <!-- Memilih Bluetooth sebagai sumber suara mobil -->
+    <queries><package android:name="com.chery.media" /></queries>
     <application android:label="Peta J5" android:icon="@drawable/ic_app"
         android:allowBackup="false" android:theme="@style/App">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"

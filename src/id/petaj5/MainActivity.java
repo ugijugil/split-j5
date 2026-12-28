@@ -19,6 +19,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -36,7 +37,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int MAX_RETRY = 10, QUIET_MS = 4000, RIVAL_MS = 20_000, MAX_RETURN = 6, YIELD_MS = 60_000;
     private static final String USB_OK = "id.petaj5.USB_OK";
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private SurfaceView screen;
+    private static final int BAR = 96;
+    private LinearLayout column;
+    private SurfaceView screen, lower;     // peta, dan YouTube saat split
+    private Button toggle;
+    private TextView note;
+    private Parking parking;               // berjalan selama split diminta atau terbuka
+    private boolean lowerTouched;
+    private final CarMedia media = new CarMedia();
+    private final Runnable clearNote = () -> note.setText("");
+    private final Choreographer.FrameCallback vsync = new Choreographer.FrameCallback() {
+        @Override public void doFrame(long t) {
+            Vsync.last = t;
+            if (surfaceReady) Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
     private LinearLayout panel;
     private TextView status;
     private EditText host;
@@ -79,10 +94,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         screen = new SurfaceView(this);
         screen.getHolder().addCallback(this);
         screen.setOnTouchListener((v, e) -> {
-            if (session != null) session.touch(e, v.getWidth(), v.getHeight());
+            lowerTouched = false;
+            if (session != null) session.touch(e, v.getWidth(), v.getHeight(), false);
             return true;
         });
-        root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        root.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        column.addView(screen, new LinearLayout.LayoutParams(-1, 0, 1));
+        column.addView(bar(), new LinearLayout.LayoutParams(-1, BAR));
+        lower = new SurfaceView(this);
+        lower.setVisibility(View.GONE);
+        lower.getHolder().addCallback(new SurfaceHolder.Callback() {
+            private boolean shown;
+            @Override public void surfaceCreated(SurfaceHolder h) { shown = false; }
+            @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
+                if (shown || session == null || parking == null || parking.lost) return;
+                shown = true;
+                session.split(h.getSurface(), fullHeight() - hh, hh);
+                media.useBluetooth(getApplicationContext());
+            }
+            @Override public void surfaceDestroyed(SurfaceHolder h) { if (session != null) session.unsplit(); }
+        });
+        lower.setOnTouchListener((v, e) -> {
+            lowerTouched = true;
+            if (session != null) session.touch(e, v.getWidth(), v.getHeight(), true);
+            return true;
+        });
+        column.addView(lower, new LinearLayout.LayoutParams(-1, 0));
+        Vsync.period = (long) (1e9 / getDisplay().getRefreshRate());
 
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -121,9 +161,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surfaceReady = true;
         wifi.acquire();
         if (first) {
+            Choreographer.getInstance().postFrameCallback(vsync);
             retry = 0;
             if (yielding()) return;
-            if (session != null && session.show(h.getSurface(), screen.getWidth(), screen.getHeight())) return;
+            if (session != null && session.show(h.getSurface(), column.getWidth(), fullHeight())) return;
             stop();
             // Jaringan bisa berganti selama aplikasi di latar belakang.
             if (prefs().contains("host") || UsbLink.find(this) != null) { host.setText(Wire.target(prefs().getString("host", null), gateway())); connect(); } else status.setText("Colokkan HP ke port USB mobil, atau masukkan alamat IP HP.");
@@ -133,6 +174,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public void surfaceDestroyed(SurfaceHolder h) {
         surfaceReady = false;
         plugged = false;
+        closeSplit(null);
         lostAt = -60_000;
         panel.removeCallbacks(reveal);
         wifi.release();
@@ -143,7 +185,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override public void onBackPressed() {
-        if (session != null && panel.getVisibility() != View.VISIBLE) session.back();
+        if (session != null && panel.getVisibility() != View.VISIBLE) session.back(lowerTouched && lower.getVisibility() == View.VISIBLE);
         else super.onBackPressed();
     }
 
@@ -213,7 +255,77 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         stop();
         panel.removeCallbacks(back);
         unregisterReceiver(usb);
+        media.close();
         super.onDestroy();
+    }
+
+    // ---- split ----
+
+    private View bar() {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setBackgroundColor(0xFF101416);
+        toggle = new Button(this);
+        toggle.setAllCaps(false);
+        toggle.setTextSize(26);
+        toggle.setText("Buka YouTube");
+        toggle.setOnClickListener(v -> { if (parking == null) openSplit(); else closeSplit(null); });
+        b.addView(toggle, new LinearLayout.LayoutParams(360, -1));
+        note = new TextView(this);
+        note.setTextSize(24);
+        note.setTextColor(0xFFB5BDC2);
+        note.setPadding(32, 0, 32, 0);
+        b.addView(note, new LinearLayout.LayoutParams(0, -2, 1));
+        return b;
+    }
+
+    /** Tinggi peta saat tidak split. */
+    private int fullHeight() { return column.getHeight() - BAR; }
+
+    /** Video hanya dibuka setelah posisi P terbaca, dan ditutup begitu tidak lagi. */
+    private void openSplit() {
+        Session s = session;
+        if (s == null || panel.getVisibility() == View.VISIBLE) return;
+        say("Memeriksa posisi P…");
+        toggle.setText("Tutup YouTube");
+        Parking[] me = new Parking[1];
+        me[0] = parking = new Parking(getApplicationContext(), new Parking.Listener() {
+            private boolean opened;
+            @Override public void parked() {
+                s.parked();
+                if (opened) return;
+                opened = true;
+                runOnUiThread(() -> { if (parking == me[0]) { say(""); lowerHeight((fullHeight() / 2) & ~15); } });
+            }
+            @Override public void lost(String reason) {
+                s.unsplit();      // tidak menunggu thread utama
+                runOnUiThread(() -> { if (parking == me[0]) closeSplit(reason); });
+            }
+        });
+    }
+
+    private void closeSplit(String reason) {
+        if (reason != null) say(reason);
+        if (parking == null) return;
+        parking.stop();
+        parking = null;
+        if (session != null) session.unsplit();
+        if (reason == null) say("");
+        toggle.setText("Buka YouTube");
+        lowerTouched = false;
+        lowerHeight(0);
+    }
+
+    private void lowerHeight(int h) {
+        lower.getLayoutParams().height = h;
+        lower.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
+        lower.requestLayout();
+    }
+
+    private void say(String t) {
+        note.removeCallbacks(clearNote);
+        note.setText(t);
+        if (!t.isEmpty()) note.postDelayed(clearNote, 8000);
     }
 
     /** HP di ujung kabel yang boleh dipakai sekarang, atau null. */
@@ -240,6 +352,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void stop() {
         ui.removeCallbacksAndMessages(null);
+        closeSplit(null);
         Session s = session;
         session = null;
         if (s != null) s.close();
@@ -258,10 +371,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!surfaceReady) return;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(host.getWindowToken(), 0);
         Session[] me = new Session[1];
-        Session s = me[0] = new Session(getApplicationContext(), ip, cable, screen.getHolder().getSurface(), screen.getWidth(), screen.getHeight(),
+        Session s = me[0] = new Session(getApplicationContext(), ip, cable, screen.getHolder().getSurface(), column.getWidth(), fullHeight(),
                 new Session.Listener() {
                     @Override public void status(String t) { on(() -> status.setText(t)); }
                     @Override public void autoStopped() { on(() -> { rivalAt = SystemClock.elapsedRealtime(); comeBackSoon(); }); }
+                    @Override public void secondEnded(String reason) { on(() -> closeSplit(reason)); }
                     @Override public void playing() {
                         on(() -> {
                             if (cable == null) prefs().edit().putString("host", ip).apply();
@@ -273,6 +387,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     }
                     @Override public void ended(String reason, boolean portOpened) {
                         on(() -> {
+                            closeSplit(null);
                             session = null;
                             if (!surfaceReady) { stop(); return; }
                             status.setText(reason);

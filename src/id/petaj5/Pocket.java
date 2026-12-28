@@ -102,15 +102,19 @@ final class Pocket {
 
     /** Hanya Android 15 ke atas. Di bawah itu panel tetap menyala di layar kunci. */
     private static void panel(boolean on) {
+        if (power(Display.DEFAULT_DISPLAY, on)) Log.i(TAG, "panel " + (on ? "menyala" : "mati"));
+    }
+
+    static boolean power(int display, boolean on) {
         try {
             Object dm = service("display", "android.hardware.display.IDisplayManager");
             for (Method m : dm.getClass().getMethods()) {
                 if (!m.getName().equals("requestDisplayPower") || m.getParameterCount() != 2) continue;
                 Object state = m.getParameterTypes()[1] == boolean.class ? (Object) on : (Object) (on ? Display.STATE_ON : Display.STATE_OFF);
-                if (Boolean.TRUE.equals(m.invoke(dm, Display.DEFAULT_DISPLAY, state))) Log.i(TAG, "panel " + (on ? "menyala" : "mati"));
-                return;
+                return Boolean.TRUE.equals(m.invoke(dm, display, state));
             }
         } catch (Exception e) { Log.w(TAG, "panel", e); }
+        return false;
     }
 
     static Object service(String name, String iface) throws Exception {

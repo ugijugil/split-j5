@@ -28,8 +28,6 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 /** Satu sambungan ke HP: mengirim PhoneServer, menampilkan gambarnya, dan meneruskan sentuhan. */
 final class Session {
@@ -38,6 +36,8 @@ final class Session {
         void playing();
         /** Android Auto baru saja dihentikan di HP. */
         void autoStopped();
+        /** HP menutup layar kedua. */
+        void secondEnded(String reason);
         /** portOpened: port jaringan baru saja dibuka lewat kabel; sambungan berikutnya lewat jaringan. */
         void ended(String reason, boolean portOpened);
     }
@@ -48,25 +48,21 @@ final class Session {
     private final Context ctx;
     private final String host;
     private final UsbDevice usb;      // null = lewat jaringan
-    private volatile Surface surface;
     private final int width, height;
     private final Listener listener;
     private final ArrayDeque<byte[]> queue = new ArrayDeque<>();
     private boolean lastIsMove;
-    private volatile boolean closed, playing, hidden, resume;
-    private volatile CountDownLatch released;
-    private int videoW, videoH;
-    private byte[] config;            // parameter H.264, dikirim HP hanya sekali
-    private boolean waitKey;
+    private volatile boolean closed, playing, hidden;
+    private final Video map = new Video("peta", true), second = new Video("kedua", false);
     private volatile AdbClient adb;
     private volatile String phoneError;
     private volatile Pipe video;
-    private MediaCodec codec;
-    private Thread main, renderer;
+    private Thread main;
 
     Session(Context ctx, String host, UsbDevice usb, Surface surface, int width, int height, Listener listener) {
-        this.ctx = ctx; this.host = host; this.usb = usb; this.surface = surface;
+        this.ctx = ctx; this.host = host; this.usb = usb; 
         this.width = width; this.height = height; this.listener = listener;
+        map.attach(surface);
     }
 
     void start() { main = new Thread(this::run, "sesi"); main.start(); }
@@ -87,18 +83,18 @@ final class Session {
      */
     boolean hide() {
         if (!playing || closed) return false;
-        CountDownLatch l = released = new CountDownLatch(1);
         playing = false;
         hidden = true;
-        try { return l.await(1, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
+        second.detach();
+        map.detach();
+        return true;
     }
 
     /** Menampilkan lagi sesi yang disembunyikan. Salah bila sesi sudah berakhir atau ukuran layarnya berubah. */
     boolean show(Surface s, int w, int h) {
         if (!hidden || closed || w != width || h != height) return false;
-        surface = s;
-        resume = true;
         hidden = false;
+        map.attach(s);
         put(new byte[]{Wire.SYNC}, false);
         return true;
     }
@@ -121,21 +117,32 @@ final class Session {
 
     // ---- sentuhan ----
 
-    void touch(MotionEvent e, int viewW, int viewH) {
+    void touch(MotionEvent e, int viewW, int viewH, boolean other) {
         int n = e.getPointerCount();
         if (!playing || n > Wire.MAX_FINGERS) return;
         int[] id = new int[n];
         float[] x = new float[n], y = new float[n];
         for (int i = 0; i < n; i++) { id[i] = e.getPointerId(i); x[i] = e.getX(i) / viewW; y[i] = e.getY(i) / viewH; }
-        put(new Wire.Touch(e.getAction(), id, x, y).encode(), e.getActionMasked() == MotionEvent.ACTION_MOVE);
+        put(new Wire.Touch(e.getAction(), id, x, y).encode(other), e.getActionMasked() == MotionEvent.ACTION_MOVE);
     }
 
-    void back() { if (playing) put(new byte[]{Wire.BACK}, false); }
+    void back(boolean other) { if (playing) put(new byte[]{(byte) (other ? Wire.BACK2 : Wire.BACK)}, false); }
+
+    // ---- layar kedua ----
+
+    /** Menampilkan layar kedua setinggi secondH, dan mengecilkan peta menjadi mapH. */
+    void split(Surface s, int mapH, int secondH) { second.attach(s); put(Wire.ints(Wire.LAYOUT, mapH, secondH), false); }
+
+    /** Menutup layar kedua. Boleh dipanggil dari thread mana saja; setelah kembali, tidak ada lagi gambar yang ditampilkan. */
+    void unsplit() { second.detach(); put(Wire.ints(Wire.LAYOUT, height, 0), false); }
+
+    /** HP menutup layar kedua sendiri bila tanda ini berhenti datang. */
+    void parked() { put(new byte[]{Wire.PARKED}, false); }
 
     private void put(byte[] msg, boolean move) {
         synchronized (queue) {
             // Bila jaringan lambat, cukup kirim posisi geser terakhir.
-            if (move && lastIsMove && !queue.isEmpty()) queue.removeLast();
+            if (move && lastIsMove && !queue.isEmpty() && queue.getLast()[0] == msg[0]) queue.removeLast();
             queue.addLast(msg);
             lastIsMove = move;
             queue.notifyAll();
@@ -177,22 +184,23 @@ final class Session {
             Pipe v = connectVideo(a);
             new Thread(() -> writeLoop(v), "kirim").start();
             Wire.Parser p = new Wire.Parser(new Wire.Frames() {
-                @Override public void size(int w, int h) throws IOException { if (w > 0) { videoW = w; videoH = h; startDecoder(w, h); } }
+                @Override public void size(int w, int h) throws IOException { if (w > 0) map.size(w, h); }
                 @Override public void frame(int kind, byte[] d) throws IOException {
                     if (kind == Wire.ERROR) { phoneError = new String(d, StandardCharsets.UTF_8); throw new IOException(phoneError); }
-                    if (kind == Wire.PONG) { stats.rtt(System.nanoTime() - ByteBuffer.wrap(d).getLong()); return; }
+                    if (kind == Wire.PONG) { map.stats.rtt(System.nanoTime() - ByteBuffer.wrap(d).getLong()); return; }
                     if (kind == Wire.AUTO) { listener.autoStopped(); return; }
-                    if (kind == Wire.CONFIG) config = d;
-                    if (hidden) { if (released.getCount() > 0) { stopDecoder(); released.countDown(); } return; }
-                    if (resume) {
-                        resume = false;
-                        waitKey = true;
-                        startDecoder(videoW, videoH);
-                        if (config != null) decode(Wire.CONFIG, config);
+                    if (kind == Wire.ENDED2) {
+                        String why = new String(d, StandardCharsets.UTF_8);
+                        Log.i(TAG, "HP menutup layar kedua: " + why);
+                        second.detach();
+                        listener.secondEnded(why);
+                        return;
                     }
-                    if (waitKey && kind == Wire.DATA) { if (!Wire.keyFrame(d)) return; waitKey = false; }
-                    stats.bytes += d.length;
-                    decode(kind, d);
+                    if (kind == Wire.SIZE || kind == Wire.SIZE2) {
+                        ByteBuffer b = ByteBuffer.wrap(d);
+                        (kind == Wire.SIZE ? map : second).size(b.getInt(), b.getInt());
+                    } else if (kind == Wire.DATA2 || kind == Wire.CONFIG2) second.feed(kind == Wire.CONFIG2, d);
+                    else map.feed(kind == Wire.CONFIG, d);
                 }
             });
             for (byte[] b; (b = v.read()) != null; ) p.feed(b);
@@ -210,7 +218,8 @@ final class Session {
             AdbClient a = adb;
             if (a != null) a.close();
             closeVideo();
-            stopDecoder();
+            map.detach();
+            second.detach();
             closed = me;
         }
         if (!closed) { closed = true; listener.ended(reason, portOpened); }
@@ -274,7 +283,9 @@ final class Session {
 
     /** Ringkasan tiap 5 detik di logcat, untuk mencari sumber jeda. */
     private static final class Stats {
+        private final String name;
         long bytes;
+        Stats(String name) { this.name = name; }
         private long since = System.nanoTime(), decode, rtt, rttMax;
         private int shown, dropped, pings;
 
@@ -285,12 +296,11 @@ final class Session {
             if (show) shown++; else dropped++;
             long ms = (now - since) / 1_000_000;
             if (ms < 5000) return;
-            Log.i(TAG, "terima " + shown * 1000L / ms + " fps (" + dropped + " dilewati), " + bytes * 8 / ms + " kbit/s, decoder "
+            Log.i(TAG, "terima " + name + " " + shown * 1000L / ms + " fps (" + dropped + " dilewati), " + bytes * 8 / ms + " kbit/s, decoder "
                     + decode / (shown + dropped) / 1000 + " ms, bolak-balik " + (pings == 0 ? -1 : rtt / pings / 1_000_000) + " ms, maks " + rttMax / 1_000_000 + " ms");
             since = now; bytes = decode = rtt = rttMax = 0; shown = dropped = pings = 0;
         }
     }
-    private final Stats stats = new Stats();
 
     private AdbClient open(KeyPair key) throws Exception {
         AdbClient a = usb != null ? new AdbClient(new UsbLink(ctx, usb), 5000, false) : new AdbClient(host, PORT, 5000);
@@ -324,7 +334,7 @@ final class Session {
         return true;
     }
 
-    private static synchronized KeyPair key(Context ctx) throws Exception {
+    static synchronized KeyPair key(Context ctx) throws Exception {
         File priv = new File(ctx.getFilesDir(), "adb.key"), pub = new File(ctx.getFilesDir(), "adb.pub");
         if (priv.exists() && pub.exists()) {
             KeyFactory f = KeyFactory.getInstance("RSA");
@@ -341,20 +351,73 @@ final class Session {
 
     // ---- gambar ----
 
-    private void startDecoder(int w, int h) throws IOException {
-        if (closed) throw new IOException("dibatalkan");
-        MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
-        f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
-        f.setInteger(MediaFormat.KEY_PRIORITY, 0);
-        MediaCodec c = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-        codec = c;
-        c.configure(f, surface, null, 0);
-        c.start();
-        Log.i(TAG, "decoder " + c.getName() + " " + w + "x" + h);
-        renderer = new Thread(() -> {
+    /**
+     * Satu layar HP di satu Surface. Decoder dibuat saat gambar pertama tiba, dan dibuat ulang bila ukuran atau Surface berganti.
+     * Gambar diselaraskan dengan penyegaran layar; tanpa itu J5 bisa melewatkan sampai seperempat gambar.
+     */
+    private final class Video {
+        private final String name;
+        private final boolean main;
+        private final Stats stats;
+        private volatile boolean wanted, running;
+        private Surface surface;
+        private MediaCodec codec;
+        private Thread renderer;
+        private int w, h;
+        private byte[] config;        // parameter H.264, dikirim HP hanya sekali tiap ukuran
+        private boolean waitKey;
+
+        Video(String name, boolean main) { this.name = name; this.main = main; stats = new Stats(name); }
+
+        synchronized void attach(Surface s) {
+            stop();
+            surface = s;
+            if (!main) { w = 0; config = null; }     // sisa gambar dari split sebelumnya diabaikan sampai SIZE2 tiba
+            wanted = true;
+        }
+
+        /** Setelah kembali, Surface boleh dilepas sistem. */
+        void detach() {
+            wanted = false;
+            synchronized (this) { stop(); surface = null; }
+        }
+
+        synchronized void size(int w, int h) { stop(); this.w = w; this.h = h; config = null; }
+
+        synchronized void feed(boolean isConfig, byte[] d) throws IOException {
+            if (isConfig) config = d;
+            if (!wanted || surface == null || w == 0 || config == null) return;
+            if (codec == null) {
+                if (closed) throw new IOException("dibatalkan");
+                waitKey = true;
+                start();
+                put(true, config);
+            } else if (isConfig) put(true, d);
+            if (isConfig || waitKey && !Wire.keyFrame(d)) return;
+            waitKey = false;
+            stats.bytes += d.length;
+            put(false, d);
+        }
+
+        private void start() throws IOException {
+            MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
+            f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
+            f.setInteger(MediaFormat.KEY_PRIORITY, 0);
+            MediaCodec c = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            codec = c;
+            c.configure(f, surface, null, 0);
+            c.start();
+            Log.i(TAG, "decoder " + name + " " + c.getName() + " " + w + "x" + h);
+            running = true;
+            renderer = new Thread(() -> render(c), "gambar " + name);
+            renderer.start();
+        }
+
+        private void render(MediaCodec c) {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            long last = 0;
             try {
-                while (!closed && !hidden) {
+                while (running && wanted && !closed) {
                     int i = c.dequeueOutputBuffer(info, 100_000);
                     if (i < 0) continue;
                     // Bila beberapa gambar sudah siap, hanya yang terbaru yang ditampilkan.
@@ -366,38 +429,39 @@ final class Session {
                         i = next;
                         pts = info.presentationTimeUs;
                     }
-                    c.releaseOutputBuffer(i, true);
+                    last = Vsync.next(System.nanoTime(), last);
+                    if (!wanted) return;
+                    c.releaseOutputBuffer(i, last);
                     stats.frame(pts, true);
-                    if (!playing) { playing = true; listener.playing(); }
+                    if (main && !playing && !hidden) { playing = true; listener.playing(); }
                 }
             } catch (IllegalStateException e) {
-                if (!closed && !hidden) { Log.w(TAG, "decoder", e); closeVideo(); }
+                if (running && wanted && !closed) { Log.w(TAG, "decoder " + name, e); if (main) closeVideo(); }
             }
-        }, "gambar");
-        renderer.start();
-    }
+        }
 
-    private void decode(int kind, byte[] d) throws IOException {
-        MediaCodec c = codec;
-        if (c == null) throw new IOException("ukuran layar belum diterima");
-        int i;
-        do {
-            if (closed) throw new IOException("dibatalkan");
-            i = c.dequeueInputBuffer(100_000);
-        } while (i < 0);
-        ByteBuffer b = c.getInputBuffer(i);
-        if (b.capacity() < d.length) throw new IOException("frame terlalu besar");
-        b.clear();
-        b.put(d);
-        c.queueInputBuffer(i, 0, d.length, System.nanoTime() / 1000, kind == Wire.CONFIG ? MediaCodec.BUFFER_FLAG_CODEC_CONFIG : 0);
-    }
+        private void put(boolean isConfig, byte[] d) throws IOException {
+            int i;
+            do {
+                if (closed) throw new IOException("dibatalkan");
+                if (!wanted) return;
+                i = codec.dequeueInputBuffer(100_000);
+            } while (i < 0);
+            ByteBuffer b = codec.getInputBuffer(i);
+            if (b.capacity() < d.length) throw new IOException("frame terlalu besar");
+            b.clear();
+            b.put(d);
+            codec.queueInputBuffer(i, 0, d.length, System.nanoTime() / 1000, isConfig ? MediaCodec.BUFFER_FLAG_CODEC_CONFIG : 0);
+        }
 
-    private void stopDecoder() {
-        MediaCodec c = codec;
-        if (c == null) return;
-        try { if (renderer != null) renderer.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        try { c.stop(); } catch (IllegalStateException ignored) { }
-        c.release();
-        codec = null;
+        private void stop() {
+            MediaCodec c = codec;
+            if (c == null) return;
+            running = false;
+            try { renderer.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            try { c.stop(); } catch (IllegalStateException ignored) { }
+            c.release();
+            codec = null;
+        }
     }
 }
