@@ -90,7 +90,9 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 
 > Versi 0.12 diuji 28 Desember 2026 saat parkir, Galaxy Z Fold8 (Android 17) lewat kabel, HP terkunci. Pembaca posisi P yang sengaja
 > dibekukan menutup YouTube dalam 1,1 detik; yang dimatikan, sekitar 0,1 detik. Pengguna juga memindahkan tuas keluar dari P: YouTube langsung tertutup.
-> **Belum diuji:** HP dalam keadaan terbuka, lewat hotspot, dan pemakaian lama.
+> Dengan HP terbuka, split dibuka tiga kali dan selalu tampil. Menurut pengguna, HP tetap normal dan suara keluar dari mobil.
+> Saat navigasi aktif dan mobil diam, peta di split terukur 12-20 gambar/detik; sebabnya belum dipastikan.
+> **Belum diuji:** split lewat hotspot dan pemakaian lama.
 
 ### Setelah HP di-restart
 
