@@ -158,3 +158,7 @@ adb -s NAMA_HP usb
 ```
 
 - Untuk mencabut izin J5, pilih "Cabut otorisasi USB debugging" di Opsi developer.
+
+## Lisensi pihak ketiga
+
+Ikon tombol berasal dari [Phosphor Icons](https://phosphoricons.com), lisensi MIT ([salinan](LICENSE-phosphor.txt)).

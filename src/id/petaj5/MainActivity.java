@@ -11,6 +11,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
+import android.graphics.Typeface;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.os.Handler;
@@ -37,7 +38,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int MAX_RETRY = 10, QUIET_MS = 4000, RIVAL_MS = 20_000, MAX_RETURN = 6, YIELD_MS = 60_000;
     private static final String USB_OK = "id.petaj5.USB_OK";
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private static final int BAR = 96;
+    private static final int BAR = 96, PILL = 72;
     private LinearLayout column;
     private SurfaceView screen, lower;     // peta, dan YouTube saat split
     private Button toggle, size;
@@ -144,16 +145,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         host.setInputType(InputType.TYPE_CLASS_PHONE);
         host.setText(Wire.target(prefs().getString("host", null), gateway()));
         panel.addView(host, new LinearLayout.LayoutParams(-1, -2));
-        Button go = button("Sambungkan", () -> { retry = 0; connect(); });
-        LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) go.getLayoutParams();
-        p.topMargin = 32;
+        button("Sambungkan", R.drawable.ic_connect, R.color.primary, R.color.on_primary, () -> { retry = 0; connect(); });
         current = this;
         if (Intent.ACTION_MAIN.equals(getIntent().getAction())) yieldAt = -YIELD_MS;
         attached(getIntent());
         IntentFilter f = new IntentFilter(USB_OK);
         f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         registerReceiver(usb, f);
-        button("Pakai alamat hotspot", () -> { host.setText(gateway()); retry = 0; connect(); });
+        button("Pakai alamat hotspot", R.drawable.ic_wifi, R.color.tonal, R.color.on_tonal, () -> { host.setText(gateway()); retry = 0; connect(); });
     }
 
     @Override public void surfaceCreated(SurfaceHolder h) { }
@@ -266,22 +265,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private View bar() {
         LinearLayout b = new LinearLayout(this);
         b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setBackgroundColor(0xFF101416);
-        toggle = new Button(this);
-        toggle.setAllCaps(false);
-        toggle.setTextSize(26);
-        toggle.setText("Buka YouTube");
+        b.setBackgroundColor(getColor(R.color.surface));
+        b.setPadding(16, 0, 16, 0);
+        toggle = pill();
+        toggleClosed();
         toggle.setOnClickListener(v -> { if (parking == null) openSplit(); else closeSplit(null); });
-        b.addView(toggle, new LinearLayout.LayoutParams(360, -1));
-        size = new Button(this);
-        size.setAllCaps(false);
-        size.setTextSize(26);
+        b.addView(toggle, new LinearLayout.LayoutParams(-2, PILL));
+        size = pill();
         size.setVisibility(View.GONE);
         size.setOnClickListener(v -> {
             prefs().edit().putBoolean("petaBesar", !bigMap()).apply();
             if (parking != null) lowerHeight(splitHeight());
         });
-        b.addView(size, new LinearLayout.LayoutParams(300, -1));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, PILL);
+        p.leftMargin = 16;
+        b.addView(size, p);
         note = new TextView(this);
         note.setTextSize(24);
         note.setTextColor(0xFFB5BDC2);
@@ -293,6 +291,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Tinggi peta saat tidak split. */
     private int fullHeight() { return column.getHeight() - BAR; }
 
+    private void toggleClosed() { style(toggle, "Buka YouTube", R.drawable.ic_youtube, R.color.tonal, R.color.on_tonal); }
+
     private boolean bigMap() { return prefs().getBoolean("petaBesar", false); }
 
     /** Tinggi YouTube: setengah, atau sepertiga bila peta dibesarkan. */
@@ -303,7 +303,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Session s = session;
         if (s == null || panel.getVisibility() == View.VISIBLE) return;
         say("Memeriksa posisi P…");
-        toggle.setText("Tutup YouTube");
+        style(toggle, "Tutup YouTube", R.drawable.ic_close, R.color.surface_high, R.color.on_surface);
         Parking[] me = new Parking[1];
         me[0] = parking = new Parking(getApplicationContext(), new Parking.Listener() {
             private boolean opened;
@@ -327,13 +327,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         parking = null;
         if (session != null) session.unsplit();
         if (reason == null) say("");
-        toggle.setText("Buka YouTube");
+        toggleClosed();
         lowerTouched = false;
         lowerHeight(0);
     }
 
     private void lowerHeight(int h) {
-        size.setText(bigMap() ? "Sama besar" : "Perbesar peta");
+        if (bigMap()) style(size, "Sama besar", R.drawable.ic_equal, R.color.tonal, R.color.on_tonal);
+        else style(size, "Perbesar peta", R.drawable.ic_enlarge, R.color.tonal, R.color.on_tonal);
         size.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
         lower.getLayoutParams().height = h;
         lower.setVisibility(h > 0 ? View.VISIBLE : View.GONE);
@@ -447,14 +448,37 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return t;
     }
 
-    private Button button(String label, Runnable r) {
+    /** Tombol bergaya Material: berbentuk pil, dengan ikon di kiri teks. */
+    private Button pill() {
         Button b = new Button(this);
-        b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(28);
-        b.setMinHeight(112);
+        b.setTextSize(26);
+        b.setSingleLine();
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setBackgroundResource(R.drawable.pill);
+        b.setStateListAnimator(null);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(28, 0, 36, 0);
+        b.setCompoundDrawablePadding(14);
+        return b;
+    }
+
+    private void style(Button b, String label, int icon, int color, int on) {
+        b.setText(label);
+        b.setTextColor(getColor(on));
+        b.setBackgroundTintList(getColorStateList(color));
+        b.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+        b.setCompoundDrawableTintList(getColorStateList(on));
+    }
+
+    private Button button(String label, int icon, int color, int on, Runnable r) {
+        Button b = pill();
+        style(b, label, icon, color, on);
         b.setOnClickListener(v -> r.run());
-        panel.addView(b, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, PILL);
+        p.topMargin = 24;
+        panel.addView(b, p);
         return b;
     }
 }
