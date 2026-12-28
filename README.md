@@ -105,11 +105,15 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 > 1-9 gambar/detik dengan jeda sampai 2,5 detik, karena HP mengirim lebih banyak daripada kemampuan hotspot. Sekarang kualitas gambar
 > turun otomatis saat jaringan tersendat dan naik lagi saat lancar. **Untuk split tanpa kabel, pilih hotspot 5 GHz**; J5 menangkap jaringan 5 GHz.
 > Versi ini juga memastikan YouTube dijeda saat ditutup, termasuk bila videonya sedang memuat. Pengguna memastikan split lancar
-> dan suaranya berhenti. Belum diuji: 0.15 lewat kabel.
+> dan suaranya berhenti.
 
 > Versi 0.16 menambah susunan kiri-kanan, diuji saat parkir: berganti susunan beberapa kali, pilihan diingat, dan YouTube tertutup
 > saat pembaca posisi P dimatikan. Menyentuh peta dan YouTube pada susunan ini belum diuji. Lebar selalu dibagi dua.
 > Uji ini lewat hotspot 5 GHz: saat split, peta 24-59 dan video 27-56 gambar/detik, jeda jaringan rata-rata 2-17 ms.
+
+> Versi 0.17 memperbaiki layar YouTube yang hampir hitam, yang muncul bila YouTube di HP sedang berupa jendela kecil. Diuji 28 Desember 2026
+> saat parkir lewat kabel: saat split, video 29-32 dan peta umumnya 25-59 gambar/detik, jeda rata-rata 0-11 ms. Ganti susunan dan ukuran, YouTube
+> dijeda saat ditutup, dan pengaman parkir juga lolos. Bila jendelanya tetap kecil, YouTube ditutup paksa lalu dibuka lagi; jalan cadangan ini belum pernah terpakai.
 
 ### Setelah HP di-restart
 

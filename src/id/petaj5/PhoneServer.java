@@ -243,10 +243,16 @@ public final class PhoneServer {
     private static void keepSecond(Screen s) throws Exception {
         String component = launcher(YOUTUBE);
         while (!s.closed) {
-            String top = Wire.topPackage(shell("cmd", "activity", "stack", "list"), s.id);
-            if (!s.closed && (top == null || !ALLOWED2.contains(top))) {
+            String list = shell("cmd", "activity", "stack", "list"), top = Wire.topPackage(list, s.id);
+            // Jendela kecil YouTube dari layar HP ikut pindah dengan letak dan ukuran untuk layar HP, jadi di J5 hampir seluruhnya hitam.
+            boolean pinned = Wire.pinned(list, s.id);
+            if (!s.closed && pinned) {
+                Log.i(TAG, "YouTube masih berupa jendela kecil, dibuka ulang");
+                shell("cmd", "activity", "force-stop", YOUTUBE);
+            }
+            if (!s.closed && (pinned || top == null || !ALLOWED2.contains(top))) {
                 Log.i(TAG, "membuka YouTube: " + shell("cmd", "activity", "start-activity", "--display", String.valueOf(s.id),
-                        "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component).trim());
+                        "--windowingMode", "1" /* penuh */, "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component).trim());
                 SystemClock.sleep(2000);
             }
             SystemClock.sleep(500);

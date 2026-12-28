@@ -71,6 +71,8 @@ public final class WireTest {
         check(Wire.playing(String.format(ms, "PLAYING(3)"), "a.b") && !Wire.playing(String.format(ms, "PAUSED(2)"), "a.b")
                 && !Wire.playing("package=a.b\npackage=c\nstate=PlaybackState {state=PLAYING", "a.b"), "sedang memutar");
         check(Wire.playing(String.format(ms, "BUFFERING(6)"), "a.b") && !Wire.playing(String.format(ms, "STOPPED(1)"), "a.b"), "sedang memuat");
+        String pip = "RootTask id=1 bounds=[0,0][9,9] displayId=0 userId=0\n configuration={ mWindowingMode=fullscreen }\n\nRootTask id=2 bounds=[668,1270][1208,1900] displayId=29 userId=0\n configuration={ mWindowingMode=pinned }";
+        check(Wire.pinned(pip, 29) && !Wire.pinned(pip, 0) && !Wire.pinned(pip, 2), "jendela kecil");
         byte[] layout = Wire.ints(Wire.LAYOUT, 720, 1568, 720, 1568);
         check(layout.length == 17 && layout[0] == Wire.LAYOUT && java.nio.ByteBuffer.wrap(layout).getInt(13) == 1568, "susunan split");
         check(Wire.size(720, 1568) && !Wire.size(0, 1568) && !Wire.size(720, 5000), "ukuran split");

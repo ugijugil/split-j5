@@ -117,6 +117,16 @@ final class Wire {
         return null;
     }
 
+    /** Apakah di layar itu ada aplikasi dalam jendela kecil (picture-in-picture). */
+    static boolean pinned(String list, int display) {
+        boolean here = false;
+        for (String line : list.split("\n")) {
+            if (line.contains("displayId=")) here = line.matches(".*\\bdisplayId=" + display + "\\b.*");
+            if (here && line.contains("mWindowingMode=pinned")) return true;
+        }
+        return false;
+    }
+
     /** PING membawa jam J5, yang dikembalikan HP apa adanya untuk mengukur waktu bolak-balik. */
     static byte[] ping(long nanos) { return ByteBuffer.allocate(9).put((byte) PING).putLong(nanos).array(); }
 
