@@ -1,5 +1,8 @@
 # Panduan Pengguna — Split J5
 
+> **DWYOR (Do With Your Own Risk).** Pakai dengan risiko sendiri. Proyek komunitas, bukan resmi Jaecoo/Chery/Omoda.
+> Uji hanya saat mobil parkir, posisi P, rem parkir aktif. Garansi mobil bisa terdampak.
+
 Versi dokumen: 1.0 (30 Desember 2026)
 Untuk: pemilik Jaecoo J5 EV dan pengguna umum
 
@@ -383,6 +386,7 @@ Sertakan merek/tipe HP, versi Android, dan versi firmware J5 saat melapor.
 
 ## 10. Keamanan
 
+- **Jangan mengubah setelan lain di menu Engineering J5** selain yang disebutkan di panduan ini.
 - **Lewat kabel** adalah cara paling aman: port jaringan HP tidak dibuka dan gambar peta tidak lewat Wi-Fi.
 - **Enable ADB di J5 memberi akses penuh tanpa kata sandi** pada unit yang diuji. Pakai hotspot pribadi,
   jangan Wi-Fi umum. Matikan Enable ADB setelah selesai memasang.

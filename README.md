@@ -1,5 +1,8 @@
 # Split J5 (prototipe)
 
+> **DWYOR (Do With Your Own Risk).** Pakai dengan risiko sendiri. Proyek komunitas, bukan resmi Jaecoo/Chery/Omoda.
+> Uji hanya saat mobil parkir, posisi P, rem parkir aktif. Garansi mobil bisa terdampak.
+
 Repo: <https://github.com/ugijugil/split-j5>
 Rilis (APK siap pasang): <https://github.com/ugijugil/split-j5/releases/latest>
 
@@ -178,6 +181,7 @@ adb -s NAMA_HP logcat -d -s SplitJ5
 
 ## Keamanan
 
+- Jangan mengubah setelan lain di menu Engineering J5 selain yang disebutkan di panduan.
 - Lewat kabel, port jaringan HP tidak dibuka dan gambar peta tidak lewat Wi-Fi. Ini cara yang paling aman.
 - Selama port 5555 terbuka, perangkat lain di jaringan yang sama bisa meminta akses ke HP. HP tetap meminta persetujuan. **Tolak permintaan yang tidak Anda kenal.**
 - Data ADB dan gambar peta tidak terenkripsi. Sambungan gambar hanya diterima dengan token acak yang dikirim lewat ADB.
