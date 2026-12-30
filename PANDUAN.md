@@ -12,7 +12,7 @@ Untuk: pemilik Jaecoo J5 EV dan pengguna umum
 2. [Yang Perlu Disiapkan](#2-yang-perlu-disiapkan)
 3. [Persiapan HP Android](#3-persiapan-hp-android)
 4. [Persiapan Head Unit J5](#4-persiapan-head-unit-j5)
-5. [Memasang Split J5 di Head Unit](#5-memasang-split-j5-di-head-unit) — termasuk cara memasang dengan bantuan AI (Claude Desktop, Codex, Gemini, Antigravity)
+5. [Memasang Split J5 di Head Unit](#5-memasang-split-j5-di-head-unit) — termasuk cara memasang dengan bantuan AI (Claude Desktop, Codex, Gemini/Antigravity)
 6. [Cara Menggunakan Split J5](#6-cara-menggunakan-split-j5)
 7. [Saat HP Dikunci atau Di-restart](#7-saat-hp-dikunci-atau-di-restart)
 8. [Mengganti atau Menambah HP](#8-mengganti-atau-menambah-hp)
