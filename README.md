@@ -1,13 +1,13 @@
 # Split J5 (prototipe)
 
-Repo: <https://github.com/ugijugil/peta-j5>
+Repo: <https://github.com/ugijugil/split-j5>
 
 > Baru pertama kali? Baca [PANDUAN.md](PANDUAN.md) untuk langkah pemasangan dan pemakaian berbahasa awam.
 
 Unduh repo:
 
 ```bash
-git clone https://github.com/ugijugil/peta-j5.git
+git clone https://github.com/ugijugil/split-j5.git
 cd peta-j5
 ```
 

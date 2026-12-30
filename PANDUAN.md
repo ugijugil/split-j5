@@ -191,14 +191,14 @@ Anda bisa meminta AI menjalankan langkah pemasangan untuk Anda. Caranya:
 1. Unduh repo Split J5 bila belum ada, lalu buka foldernya di asisten AI tersebut. Contoh lewat Terminal:
 
    ```bash
-   git clone https://github.com/ugijugil/peta-j5.git
+   git clone https://github.com/ugijugil/split-j5.git
    cd peta-j5
    ```
 
    Bila repo dipasang di tempat lain (misalnya GitLab), ganti alamat di atas dengan URL repo Anda.
 2. Pastikan laptop sudah tersambung ke hotspot yang sama dengan J5 dan alamat IP J5 sudah diketahui.
 3. Salin pesan berikut. Ganti `IP_J5` dengan alamat IP head unit, dan ganti `URL_REPO` dengan
-   alamat repo Split J5 (misalnya `https://github.com/ugijugil/peta-j5.git`):
+   alamat repo Split J5 (misalnya `https://github.com/ugijugil/split-j5.git`):
 
    ```text
    Saya mau memasang aplikasi Split J5 ke head unit Jaecoo J5.
