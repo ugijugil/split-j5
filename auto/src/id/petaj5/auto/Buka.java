@@ -13,7 +13,7 @@ public final class Buka extends Activity {
         try {
             startActivity(new Intent().setClassName("id.petaj5", "id.petaj5.KeAndroidAuto").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, "Peta J5 belum terpasang", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Split J5 belum terpasang", Toast.LENGTH_LONG).show();
         }
         finish();
     }

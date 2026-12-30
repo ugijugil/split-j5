@@ -1,5 +1,5 @@
 #!/bin/bash
-# Memasang atau memperbarui Peta J5 di head unit.   ./pasang.sh IP_MOBIL:5555
+# Memasang atau memperbarui Split J5 di head unit.   ./pasang.sh IP_MOBIL:5555
 # Launcher J5 menghapus ikon aplikasi yang diperbarui dengan "install -r" dan hanya menambah ikon untuk
 # aplikasi baru. Jadi aplikasi lama dicopot dulu; kunci izin HP dan setelannya disimpan lalu dikembalikan.
 set -euo pipefail
@@ -29,4 +29,4 @@ fi
 j5 "$1" shell "appops set $PKG SYSTEM_ALERT_WINDOW allow; appops set $PKG GET_USAGE_STATS allow"
 # Hanya bila belum ada, supaya ikonnya tidak dihapus launcher
 j5 "$1" shell pm list packages "$PKG.auto" | tr -d '\r' | grep -qx "package:$PKG.auto" || j5 "$1" install ke-android-auto.apk
-echo "Selesai. Ikon Peta J5 dan Ke Android Auto ada di layar utama."
+echo "Selesai. Ikon Split J5 dan Ke Android Auto ada di layar utama."

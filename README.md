@@ -1,6 +1,6 @@
-# Peta J5 (prototipe)
+# Split J5 (prototipe)
 
-Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. Saat mobil di P, YouTube dari HP bisa dibuka di bawah peta.
+Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. YouTube dari HP bisa dibuka di bawah peta kapan saja, termasuk saat mobil berjalan.
 Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil bila HP
 tersambung lewat Bluetooth **dan** sumber Media di J5 adalah Bluetooth. Pilih Bluetooth di Media J5 dulu; dengan begitu musik
 dan suara Gemini terdengar dari speaker mobil.
@@ -18,11 +18,11 @@ dan suara Gemini terdengar dari speaker mobil.
 - Maps dibuka di layar virtual, jadi layar utama HP tetap bisa dipakai.
 - Aplikasi lain yang terbuka di layar peta langsung diganti kembali oleh Maps. Ini mencegah video tampil saat mobil berjalan.
 
-- Selama Peta J5 terbuka, Android Auto di HP dihentikan. Kalau tidak, Maps hanya menampilkan daftar arah tanpa peta.
-  Setelah Peta J5 ditutup, Android Auto boleh tersambung lagi; mungkin kabelnya perlu dicolok ulang.
-- J5 memutus Bluetooth media selama Android Auto aktif. Peta J5 menyambungkannya lagi ke mobil yang terakhir tersambung,
+- Selama Split J5 terbuka, Android Auto di HP dihentikan. Kalau tidak, Maps hanya menampilkan daftar arah tanpa peta.
+  Setelah Split J5 ditutup, Android Auto boleh tersambung lagi; mungkin kabelnya perlu dicolok ulang.
+- J5 memutus Bluetooth media selama Android Auto aktif. Split J5 menyambungkannya lagi ke mobil yang terakhir tersambung,
   kecuali HP sedang memakai headset lain.
-- Tautan peta yang dibuka di HP, misalnya hasil pencarian Gemini, diteruskan ke Maps di J5. Untuk itu, selama Peta J5
+- Tautan peta yang dibuka di HP, misalnya hasil pencarian Gemini, diteruskan ke Maps di J5. Untuk itu, selama Split J5
   tampil, Android memberi tahu aplikasi ini setiap kali ada aplikasi dibuka di HP. Selain tautan Maps, semuanya langsung
   diizinkan dan tidak dicatat.
 
@@ -54,24 +54,24 @@ dengan cara itu. Skrip mencopot versi lama, memasang yang baru, lalu mengembalik
 
 1. Pasangkan Bluetooth HP dengan J5 supaya suaranya keluar dari mobil.
 2. Buka kunci HP, lalu colokkan ke port USB mobil. Kabel harus tetap terpasang.
-3. Peta J5 terbuka sendiri. Bila J5 meminta izin memakai perangkat USB, ketuk **OK**.
+3. Split J5 terbuka sendiri. Bila J5 meminta izin memakai perangkat USB, ketuk **OK**.
 4. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan" (hanya pertama kali).
 
 J5 tetap mencoba membuka Android Auto dari kabel yang sama. Pada 20 detik pertama setelah HP dicolok atau Android Auto dihentikan,
-Peta J5 kembali ke depan sendiri bila yang menutupinya Android Auto, paling banyak enam kali. Izinnya ("tampil di atas aplikasi
+Split J5 kembali ke depan sendiri bila yang menutupinya Android Auto, paling banyak enam kali. Izinnya ("tampil di atas aplikasi
 lain" dan "akses penggunaan") diberikan oleh `pasang.sh`.
 
 Tombol Home J5 hanya menyembunyikan peta. Sambungan ke HP dijaga, karena memutusnya membuat J5 membuka Android Auto.
 
 **Memakai Android Auto:** ketuk ikon **Ke Android Auto** di layar utama J5 (aplikasi kecil, ikut terpasang oleh `pasang.sh`). HP melepas USB sebentar, lalu J5 membuka Android Auto.
-Untuk kembali, buka Peta J5. Bila HP dicabut dan dicolok lagi setelah lebih dari satu menit, Peta J5 yang terbuka.
+Untuk kembali, buka Split J5. Bila HP dicabut dan dicolok lagi setelah lebih dari satu menit, Split J5 yang terbuka.
 
 > Versi 0.11 sudah dicoba pengguna di mobil lewat kabel pada 27 Desember 2026: semua berhasil.
 
 ### Lewat hotspot, tanpa kabel
 
 1. Nyalakan hotspot HP (pilih 5 GHz bila J5 bisa menemukannya), lalu sambungkan Wi-Fi J5 ke hotspot itu.
-2. Buka **Peta J5**. Kalau alamatnya salah, ketuk "Pakai alamat hotspot".
+2. Buka **Split J5**. Kalau alamatnya salah, ketuk "Pakai alamat hotspot".
    Kalau J5 dan HP memakai Wi-Fi rumah yang sama, isi alamat IP HP secara manual.
 3. Di HP, centang "Selalu izinkan" lalu ketuk "Izinkan".
 
@@ -79,16 +79,15 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 
 ### YouTube di bawah peta (split)
 
-1. Pastikan mobil di P, lalu ketuk **Buka YouTube** di bilah bawah peta.
+1. Ketuk **Buka YouTube** di bilah bawah peta.
 2. Ketuk **Tutup YouTube** untuk kembali ke peta penuh. Tombol Kembali J5 berlaku untuk bagian yang terakhir disentuh.
 
 3. Ketuk **Perbesar peta** supaya peta memakai dua pertiga layar, atau **Sama besar** untuk membagi dua. Ketuk **Kiri-kanan**
    supaya peta di kiri dan YouTube di kanan, atau **Atas-bawah** untuk kembali. Pilihan terakhir diingat.
 
-- YouTube hanya tampil selama posisi P terbaca dan kecepatannya 0. Bila tidak lagi, YouTube ditutup dan dijeda sendiri. Batas ini tidak bisa dimatikan.
+- YouTube bisa dibuka dan ditutup kapan saja, termasuk saat mobil sedang berjalan.
 - Posisi P dibaca lewat ADB di dalam J5, jadi ADB di J5 harus aktif. Kunci ADB di Gesture J5 tidak mengganggu, karena jalur lokal tetap dibuka.
 - Saat YouTube dibuka, J5 memilih Bluetooth sebagai sumber suara dan memutar media terakhir di HP. Tanpa itu J5 menjeda HP terus-menerus.
-- Pengaman di HP terpisah: bila J5 berhenti memberi kabar "masih parkir" selama 2 detik, HP menutup videonya sendiri.
 - Bila gambar video hitam tetapi suaranya jalan, buka video lain. Ini terlihat sekali saat uji dan sebabnya belum diketahui.
 
 > Versi 0.12 diuji 28 Desember 2026 saat parkir, Galaxy Z Fold8 (Android 17) lewat kabel, HP terkunci. Pembaca posisi P yang sengaja
@@ -122,7 +121,7 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 Lewat kabel tidak ada langkah tambahan. Untuk hotspot, restart menutup port 5555 di HP dan J5 membukanya lagi lewat kabel:
 
 1. Buka kunci HP, nyalakan hotspot, dan tunggu J5 tersambung.
-2. Colokkan HP ke port USB mobil, lalu buka **Peta J5**.
+2. Colokkan HP ke port USB mobil, lalu buka **Split J5**.
 3. Kalau J5 bertanya soal akses USB, ketuk **OK**. Kalau HP bertanya soal debugging, centang "Selalu izinkan" lalu ketuk "Izinkan".
 4. Setelah peta tampil, kabel boleh dicabut. Di Samsung peta berhenti sekitar satu detik karena ADB ikut di-restart. Port tetap terbuka sampai HP di-restart lagi.
 
@@ -143,7 +142,7 @@ jadi beberapa HP bisa dipakai bergantian, satu per satu.
 - HP tetap terkunci dengan aman, dan peta tetap jalan di J5. Layar J5 gelap sekitar satu detik saat HP terkunci atau dibuka.
 - Di Android 15 ke atas panel HP dimatikan. Di Samsung panel masih bisa menyala sebentar di layar kunci.
 - Tekan tombol daya untuk menyalakan layar HP. Kalau ada telepon masuk dan layar gelap, tekan tombol daya lagi.
-- Selama Peta J5 terbuka, HP tidak benar-benar tidur, jadi baterai lebih cepat habis. Sambungkan ke charger.
+- Selama Split J5 terbuka, HP tidak benar-benar tidur, jadi baterai lebih cepat habis. Sambungkan ke charger.
 
 ## 4. Yang perlu dicatat saat uji
 
@@ -152,7 +151,7 @@ jadi beberapa HP bisa dipakai bergantian, satu per satu.
 - Geser, cubit, dan ketik tujuan
 - Jeda antara sentuhan dan gerakan peta
 - Apakah peta tetap jalan saat layar HP dimatikan
-- Apakah rute tetap jalan di HP setelah keluar dari Peta J5
+- Apakah rute tetap jalan di HP setelah keluar dari Split J5
 
 Kalau gagal, ambil log dari HP:
 

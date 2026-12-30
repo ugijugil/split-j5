@@ -13,7 +13,7 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- Memilih Bluetooth sebagai sumber suara mobil -->
     <queries><package android:name="com.chery.media" /></queries>
-    <application android:label="Peta J5" android:icon="@drawable/ic_app"
+    <application android:label="Split J5" android:icon="@drawable/ic_app"
         android:allowBackup="false" android:theme="@style/App">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustNothing"

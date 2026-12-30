@@ -44,7 +44,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private SurfaceView screen, lower;     // peta, dan YouTube saat split
     private Button toggle, size, side;
     private TextView note;
-    private Parking parking;               // berjalan selama split diminta atau terbuka
+    private boolean split;                 // layar kedua (YouTube) sedang terbuka
     private boolean lowerTouched;
     private final CarMedia media = new CarMedia();
     private final Runnable clearNote = () -> note.setText("");
@@ -111,7 +111,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override public void surfaceCreated(SurfaceHolder h) { shown = 0; }
             @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
                 int now = w << 16 | hh;
-                if (shown == now || session == null || parking == null || parking.lost) return;
+                if (shown == now || session == null || !split) return;
                 boolean first = shown == 0;
                 shown = now;
                 int mapW = sideways() ? column.getWidth() - w : w, mapH = sideways() ? hh : fullHeight() - hh;
@@ -137,7 +137,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         panel.setBackgroundColor(0xFF101416);
         panel.setClickable(true);
         root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
-        text("Peta J5", 36, 0xFFFFFFFF);
+        text("Split J5", 36, 0xFFFFFFFF);
         status = text("", 26, 0xFF5CC8E8);
         text("Alamat IP HP", 22, 0xFFB5BDC2);
         host = new EditText(this);
@@ -272,7 +272,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         b.setPadding(16, 0, 16, 0);
         toggle = pill();
         toggleClosed();
-        toggle.setOnClickListener(v -> { if (parking == null) openSplit(); else closeSplit(null); });
+        toggle.setOnClickListener(v -> { if (!split) openSplit(); else closeSplit(null); });
         b.addView(toggle, new LinearLayout.LayoutParams(-2, PILL));
         size = pill();
         size.setOnClickListener(v -> {
@@ -310,33 +310,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Tinggi YouTube pada susunan atas-bawah: setengah, atau sepertiga bila peta dibesarkan. */
     private int splitHeight() { return fullHeight() / (bigMap() ? 3 : 2) & ~15; }
 
-    /** Video hanya dibuka setelah posisi P terbaca, dan ditutup begitu tidak lagi. */
+    /** YouTube bisa dibuka kapan saja, termasuk saat mobil berjalan. */
     private void openSplit() {
         Session s = session;
         if (s == null || panel.getVisibility() == View.VISIBLE) return;
-        say("Memeriksa posisi P…");
+        split = true;
         style(toggle, "Tutup YouTube", R.drawable.ic_close, R.color.surface_high, R.color.on_surface);
-        Parking[] me = new Parking[1];
-        me[0] = parking = new Parking(getApplicationContext(), new Parking.Listener() {
-            private boolean opened;
-            @Override public void parked() {
-                s.parked();
-                if (opened) return;
-                opened = true;
-                runOnUiThread(() -> { if (parking == me[0]) { say(""); place(true); } });
-            }
-            @Override public void lost(String reason) {
-                s.unsplit();      // tidak menunggu thread utama
-                runOnUiThread(() -> { if (parking == me[0]) closeSplit(reason); });
-            }
-        });
+        place(true);
     }
 
     private void closeSplit(String reason) {
         if (reason != null) say(reason);
-        if (parking == null) return;
-        parking.stop();
-        parking = null;
+        if (!split) return;
+        split = false;
         if (session != null) session.unsplit();
         if (reason == null) say("");
         toggleClosed();

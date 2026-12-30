@@ -5,7 +5,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.widget.Toast;
 
-/** Ikon "Ke Android Auto": tanpa tampilan, hanya menyuruh Peta J5 melepas HP. */
+/** Ikon "Ke Android Auto": tanpa tampilan, hanya menyuruh Split J5 melepas HP. */
 public final class KeAndroidAuto extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);

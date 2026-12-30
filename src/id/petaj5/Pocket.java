@@ -56,33 +56,51 @@ final class Pocket {
     void loop() {
         Log.i(TAG, "keadaan layar utama dibaca " + (displayInteractive != null ? "per layar" : "secara umum"));
         while (true) {
-            if (!awake()) try { toggle(); } catch (Exception e) { Log.w(TAG, "mode saku", e); SystemClock.sleep(3000); }
+            if (!awake()) try {
+                // Sedang mode saku berarti pengguna menekan tombol daya untuk melihat layar kunci; selain itu HP baru tidur.
+                if (pocket) wakePanel(); else hold();
+            } catch (Exception e) { Log.w(TAG, "mode saku", e); SystemClock.sleep(3000); }
             keepPanelOff();
             SystemClock.sleep(200);
         }
     }
 
-    private synchronized void toggle() throws Exception {
-        if (stopped) return;
-        boolean enter = !pocket;
-        if (enter) {
-            // Dikunci secara eksplisit: membangunkan HP dengan cepat bisa membatalkan penguncian otomatis.
-            Object wm = service("window", "android.view.IWindowManager");
-            wm.getClass().getMethod("lockNow", android.os.Bundle.class).invoke(wm, (Object) null);
-            lock.acquire();
-        }
-        pocket = enter;
+    private void wakeUp() throws Exception {
         PowerManager.class.getMethod("wakeUp", long.class, int.class, String.class).invoke(pm, SystemClock.uptimeMillis(), 2, "petaj5");
         for (int i = 0; i < 20 && !awake(); i++) SystemClock.sleep(25);
-        since = SystemClock.elapsedRealtime();
-        if (!enter) { panel(true); lock.release(); }
-        Log.i(TAG, enter ? "HP terkunci, peta tetap jalan" : "panel HP dinyalakan");
     }
 
-    /** Proses bangun menyalakan panel lagi beberapa detik kemudian, jadi perintah mati diulang tiap 3 detik. */
+    /** Masuk mode saku: HP dikunci, dibangunkan supaya layar J5 tetap hidup, lalu panelnya dimatikan. */
+    private synchronized void hold() throws Exception {
+        if (stopped) return;
+        // Dikunci secara eksplisit: membangunkan HP dengan cepat bisa membatalkan penguncian otomatis.
+        Object wm = service("window", "android.view.IWindowManager");
+        wm.getClass().getMethod("lockNow", android.os.Bundle.class).invoke(wm, (Object) null);
+        lock.acquire();
+        pocket = true;
+        wakeUp();
+        since = SystemClock.elapsedRealtime();
+        Log.i(TAG, "HP terkunci, peta tetap jalan");
+    }
+
+    /** Keluar dari mode saku: panel dinyalakan dan kunci layar dilepas, tanpa langsung dipaksa mati lagi. */
+    private synchronized void wakePanel() throws Exception {
+        if (stopped) return;
+        wakeUp();
+        pocket = false;
+        panel(true);
+        lock.release();
+        Log.i(TAG, "panel HP dinyalakan");
+    }
+
+    /**
+     * Proses bangun menyalakan panel lagi beberapa detik setelah perintah tidur, jadi saat baru masuk mode saku
+     * panel dimatikan ulang tiap 3 detik. Bila pengguna sudah menekan tombol daya, mode saku selesai dan panel dibiarkan menyala.
+     */
     private synchronized void keepPanelOff() {
         long now = SystemClock.elapsedRealtime();
-        if (!pocket || now - since < 3000 || !awake()) return;
+        if (!pocket || !awake()) return;
+        if (now - since < 3000) return;
         since = now;
         panel(false);
     }

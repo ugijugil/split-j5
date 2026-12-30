@@ -7,7 +7,7 @@ import android.hardware.usb.UsbManager;
 import android.provider.Settings;
 
 /**
- * Membuka Peta J5 saat HP dengan USB debugging dicolok, walau aplikasinya belum berjalan. Cara biasa (intent-filter pada
+ * Membuka Split J5 saat HP dengan USB debugging dicolok, walau aplikasinya belum berjalan. Cara biasa (intent-filter pada
  * Activity) tidak bekerja di J5, karena komponen USB Android Automotive yang menanganinya tidak terpasang.
  */
 public final class PlugReceiver extends BroadcastReceiver {

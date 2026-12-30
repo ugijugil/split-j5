@@ -377,7 +377,6 @@ public final class PhoneServer {
             long since = SystemClock.elapsedRealtime(), lag = 0, bytes = 0, block = 0;
             int n = 0;
             while (!closed) {
-                if (second && SystemClock.elapsedRealtime() - parkedAt > PARKED_MS) return;
                 if (wanted != asked) resize();
                 if (sync) {
                     sync = false;
@@ -476,7 +475,7 @@ public final class PhoneServer {
         if (Build.VERSION.SDK_INT >= 34) flags |= 1 << 14;
         Constructor<DisplayManager> c = DisplayManager.class.getDeclaredConstructor(Context.class);
         c.setAccessible(true);
-        VirtualDisplay vd = c.newInstance(shell).createVirtualDisplay("Peta J5", width, height, dpi, s, flags);
+        VirtualDisplay vd = c.newInstance(shell).createVirtualDisplay("Split J5", width, height, dpi, s, flags);
         if (vd == null) throw new IOException("HP menolak membuat layar virtual");
         return vd;
     }
@@ -681,7 +680,7 @@ public final class PhoneServer {
 
     /**
      * Selama Android Auto tampil di mobil, Maps di HP hanya menampilkan daftar arah tanpa peta. Jadi Android Auto
-     * dihentikan selama Peta J5 dipakai. Penyedianya hanya ditanya bila prosesnya hidup, karena bertanya akan menghidupkannya.
+     * dihentikan selama Split J5 dipakai. Penyedianya hanya ditanya bila prosesnya hidup, karena bertanya akan menghidupkannya.
      */
     private static final Object AUTO_LOCK = new Object();
 
