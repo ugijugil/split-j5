@@ -188,26 +188,37 @@ Ikon **Split J5** dan **Ke Android Auto** akan muncul di layar utama J5.
 Bila Anda memakai asisten AI di laptop — **Claude Desktop, Codex, Gemini, Antigravity**, atau sejenisnya —
 Anda bisa meminta AI menjalankan langkah pemasangan untuk Anda. Caranya:
 
-1. Buka folder proyek Split J5 di asisten AI tersebut (atau buka Terminal di folder itu lalu jalankan asisten AI-nya).
+1. Unduh repo Split J5 bila belum ada, lalu buka foldernya di asisten AI tersebut. Contoh lewat Terminal:
+
+   ```bash
+   git clone https://github.com/ugijugil/peta-j5.git
+   cd peta-j5
+   ```
+
+   Bila repo dipasang di tempat lain (misalnya GitLab), ganti alamat di atas dengan URL repo Anda.
 2. Pastikan laptop sudah tersambung ke hotspot yang sama dengan J5 dan alamat IP J5 sudah diketahui.
-3. Salin pesan berikut, ganti `IP_J5` dengan alamat IP head unit:
+3. Salin pesan berikut. Ganti `IP_J5` dengan alamat IP head unit, dan ganti `URL_REPO` dengan
+   alamat repo Split J5 (misalnya `https://github.com/ugijugil/peta-j5.git`):
 
    ```text
-   Saya mau memasang aplikasi Split J5 ke head unit Jaecoo J5 dari repo ini.
+   Saya mau memasang aplikasi Split J5 ke head unit Jaecoo J5.
+   Repo: URL_REPO
    Alamat IP head unit: IP_J5 (port 5555).
    Mobil sudah parkir, posisi P, rem parkir aktif, dan "Enable ADB" di head unit sudah menyala.
 
    Tolong lakukan:
-   1. Cek apakah "adb" tersedia di laptop. Kalau belum ada, beri tahu saya cara memasangnya
+   1. Pastikan folder repo Split J5 ada di laptop. Kalau belum ada, unduh dari URL_REPO
+      (git clone URL_REPO), lalu masuk ke foldernya.
+   2. Cek apakah "adb" tersedia di laptop. Kalau belum ada, beri tahu saya cara memasangnya
       (Android SDK platform-tools) tanpa mengubah repo.
-   2. Jalankan: adb connect IP_J5:5555
-   3. Jalankan: adb devices — pastikan IP_J5:5555 berstatus "device". Kalau belum, bantu saya
+   3. Jalankan: adb connect IP_J5:5555
+   4. Jalankan: adb devices — pastikan IP_J5:5555 berstatus "device". Kalau belum, bantu saya
       mencari penyebabnya (hotspot sama, IP benar, Enable ADB menyala).
-   4. Jalankan: ./pasang.sh IP_J5:5555 — pertanyaan "Mobil parkir, posisi P, rem parkir aktif? (y/t)"
+   5. Jalankan: ./pasang.sh IP_J5:5555 — pertanyaan "Mobil parkir, posisi P, rem parkir aktif? (y/t)"
       dijawab "y".
-   5. Pastikan output akhirnya "Selesai. Ikon Split J5 dan Ke Android Auto ada di layar utama."
-   6. Jangan menjalankan "adb install -r", dan jangan mengubah file di repo selain yang perlu.
-   7. Kalau ada error, tunjukkan pesan error lengkapnya dan sarankan langkah berikutnya.
+   6. Pastikan output akhirnya "Selesai. Ikon Split J5 dan Ke Android Auto ada di layar utama."
+   7. Jangan menjalankan "adb install -r", dan jangan mengubah file di repo selain yang perlu.
+   8. Kalau ada error, tunjukkan pesan error lengkapnya dan sarankan langkah berikutnya.
    ```
 
 4. Baca dan setujui setiap perintah yang ditawarkan AI sebelum dijalankan.

@@ -1,6 +1,15 @@
 # Split J5 (prototipe)
 
+Repo: <https://github.com/ugijugil/peta-j5>
+
 > Baru pertama kali? Baca [PANDUAN.md](PANDUAN.md) untuk langkah pemasangan dan pemakaian berbahasa awam.
+
+Unduh repo:
+
+```bash
+git clone https://github.com/ugijugil/peta-j5.git
+cd peta-j5
+```
 
 Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. YouTube dari HP bisa dibuka di bawah peta kapan saja, termasuk saat mobil berjalan.
 Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil bila HP
