@@ -1,5 +1,7 @@
 # Split J5 (prototipe)
 
+> Baru pertama kali? Baca [PANDUAN.md](PANDUAN.md) untuk langkah pemasangan dan pemakaian berbahasa awam.
+
 Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. YouTube dari HP bisa dibuka di bawah peta kapan saja, termasuk saat mobil berjalan.
 Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil bila HP
 tersambung lewat Bluetooth **dan** sumber Media di J5 adalah Bluetooth. Pilih Bluetooth di Media J5 dulu; dengan begitu musik
