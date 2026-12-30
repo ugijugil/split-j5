@@ -129,7 +129,7 @@ Lewat kabel tidak ada langkah tambahan. Untuk hotspot, restart menutup port 5555
 3. Kalau J5 bertanya soal akses USB, ketuk **OK**. Kalau HP bertanya soal debugging, centang "Selalu izinkan" lalu ketuk "Izinkan".
 4. Setelah peta tampil, kabel boleh dicabut. Di Samsung peta berhenti sekitar satu detik karena ADB ikut di-restart. Port tetap terbuka sampai HP di-restart lagi.
 
-Port USB mobil harus dalam mode biasa (host). Mengaktifkan ADB di J5 bisa mengubahnya; Gesture J5 1.5 ke atas memulihkannya.
+Port USB mobil harus dalam mode biasa (host). Mengaktifkan ADB di J5 bisa mengubahnya; pulihkan dengan perintah di [PANDUAN.md](PANDUAN.md#43-catatan-penting-tentang-enable-adb).
 Kalau port USB mobil tidak bisa dipakai, buka port dari laptop:
 
 ```bash

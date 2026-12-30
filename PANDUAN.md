@@ -118,9 +118,7 @@ dan sudah berhasil di firmware **T13J.00.04.17.07**. Tampilan bisa berbeda di fi
   yang sama bisa mengendalikan head unit. Gunakan hotspot pribadi, bukan Wi-Fi umum.
 - **Enable ADB bisa membuat Android Auto lewat kabel gagal tersambung**, karena port USB berpindah ke
   mode perangkat. Untuk memakai Split J5 lewat kabel, port USB harus kembali ke mode host (pembaca perangkat USB).
-  Caranya:
-  - pasang aplikasi **Gesture J5 1.5** yang memulihkan mode port otomatis, atau
-  - jalankan perintah berikut lewat ADB:
+  Jalankan perintah berikut lewat ADB:
 
     ```bash
     adb -s IP_J5:5555 shell "echo host > /sys/class/usb_role/31220000.dwc3-role-switch/role"
@@ -355,7 +353,7 @@ Sertakan merek/tipe HP, versi Android, dan versi firmware J5 saat melapor.
 ## 11. Catatan Uji dan Sumber
 
 - Langkah menu Engineering dan Enable ADB berasal dari panduan komunitas
-  [japp.cloud](https://japp.cloud/en/tutorial/) serta catatan proyek J5 Apps.
+  [japp.cloud](https://japp.cloud/en/tutorial/).
 - Diuji pada Jaecoo J5 EV firmware `T13J.00.04.17.07` (Android 12, head unit SemiDrive X9H).
 - Split J5 0.18 diuji dengan HP Samsung Android 17 lewat kabel dan hotspot. Versi sebelumnya juga diuji
   dengan HP Android lain lewat kabel.
