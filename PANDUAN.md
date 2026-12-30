@@ -164,6 +164,10 @@ Dari folder proyek Split J5, jalankan:
 ./pasang.sh IP_J5:5555
 ```
 
+> Bila belum punya repo dan tidak ingin build sendiri, unduh `split-j5-0.18.apk` dan `ke-android-auto-1.0.apk`
+> dari halaman [Rilis Split J5](https://github.com/ugijugil/split-j5/releases/latest), taruh keduanya di satu folder,
+> lalu jalankan `./pasang.sh IP_J5:5555` dari folder itu (skrip ada di repo).
+
 Skrip akan menanyakan:
 
 ```text

@@ -1,6 +1,7 @@
 # Split J5 (prototipe)
 
 Repo: <https://github.com/ugijugil/split-j5>
+Rilis (APK siap pasang): <https://github.com/ugijugil/split-j5/releases/latest>
 
 > Baru pertama kali? Baca [PANDUAN.md](PANDUAN.md) untuk langkah pemasangan dan pemakaian berbahasa awam.
 
@@ -8,8 +9,11 @@ Unduh repo:
 
 ```bash
 git clone https://github.com/ugijugil/split-j5.git
-cd peta-j5
+cd split-j5
 ```
+
+Atau unduh APK siap pasang dari halaman [Rilis](https://github.com/ugijugil/split-j5/releases/latest)
+(`split-j5-0.18.apk` dan `ke-android-auto-1.0.apk`).
 
 Menampilkan Google Maps dari HP Android di layar J5, dan bisa disentuh. YouTube dari HP bisa dibuka di bawah peta kapan saja, termasuk saat mobil berjalan.
 Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil bila HP
