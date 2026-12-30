@@ -25,13 +25,13 @@ final class CarMedia {
             @Override public void onConnected() {
                 MediaController m = new MediaController(c, browser.getSessionToken());
                 PlaybackState s = m.getPlaybackState();
-                Log.i("PetaJ5", "sumber Bluetooth J5: " + s);
+                Log.i("SplitJ5", "sumber Bluetooth J5: " + s);
                 if (s == null || s.getState() != PlaybackState.STATE_PLAYING) m.getTransportControls().play();
                 ui.postDelayed(CarMedia.this::close, 3000);
             }
-            @Override public void onConnectionFailed() { Log.w("PetaJ5", "sumber Bluetooth J5 tidak bisa dipilih"); }
+            @Override public void onConnectionFailed() { Log.w("SplitJ5", "sumber Bluetooth J5 tidak bisa dipilih"); }
         }, null);
-        try { browser.connect(); } catch (IllegalStateException e) { Log.w("PetaJ5", "sumber Bluetooth J5", e); }
+        try { browser.connect(); } catch (IllegalStateException e) { Log.w("SplitJ5", "sumber Bluetooth J5", e); }
     }
 
     void close() {

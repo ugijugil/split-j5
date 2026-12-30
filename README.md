@@ -5,7 +5,7 @@ Suara navigasi tidak dikirim aplikasi ini; suara keluar dari HP, atau dari mobil
 tersambung lewat Bluetooth **dan** sumber Media di J5 adalah Bluetooth. Pilih Bluetooth di Media J5 dulu; dengan begitu musik
 dan suara Gemini terdengar dari speaker mobil.
 
-> **Status (27 Desember 2026):** sudah jalan dengan Galaxy S26 Ultra (Android 17) lewat Wi-Fi rumah dan hotspot,
+> **Status (30 Desember 2026):** sudah jalan dengan HP Samsung (Android 17) lewat Wi-Fi rumah dan hotspot,
 > dan dengan satu HP Android lain lewat kabel USB saja, tanpa hotspot dan Wi-Fi. Semua diuji saat mobil parkir.
 > Peta, geser, papan ketik, dan sambung ulang diuji di J5; cubit dan tombol Kembali diuji di HP lewat USB.
 > Peta tetap jalan saat HP terkunci juga sudah diuji. Lewat hotspot 2,4 GHz: 50-60 gambar/detik, 4 Mbit/s,
@@ -86,11 +86,10 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
    supaya peta di kiri dan YouTube di kanan, atau **Atas-bawah** untuk kembali. Pilihan terakhir diingat.
 
 - YouTube bisa dibuka dan ditutup kapan saja, termasuk saat mobil sedang berjalan.
-- Posisi P dibaca lewat ADB di dalam J5, jadi ADB di J5 harus aktif. Kunci ADB di Gesture J5 tidak mengganggu, karena jalur lokal tetap dibuka.
 - Saat YouTube dibuka, J5 memilih Bluetooth sebagai sumber suara dan memutar media terakhir di HP. Tanpa itu J5 menjeda HP terus-menerus.
 - Bila gambar video hitam tetapi suaranya jalan, buka video lain. Ini terlihat sekali saat uji dan sebabnya belum diketahui.
 
-> Versi 0.12 diuji 28 Desember 2026 saat parkir, Galaxy Z Fold8 (Android 17) lewat kabel, HP terkunci. Pembaca posisi P yang sengaja
+> Versi 0.12 diuji 28 Desember 2026 saat parkir, HP Samsung (Android 17) lewat kabel, HP terkunci. Pembaca posisi P yang sengaja
 > dibekukan menutup YouTube dalam 1,1 detik; yang dimatikan, sekitar 0,1 detik. Pengguna juga memindahkan tuas keluar dari P: YouTube langsung tertutup.
 > Dengan HP terbuka, split dibuka tiga kali dan selalu tampil. Menurut pengguna, HP tetap normal dan suara keluar dari mobil.
 > Saat navigasi aktif dan mobil diam, peta di split terukur sekitar 13 gambar/detik karena petanya hampir tidak berubah: sekitar 10 di
@@ -114,9 +113,12 @@ Tombol Kembali di J5 menjadi tombol Kembali di Maps. Untuk keluar, tekan Home di
 > saat parkir lewat kabel: saat split, video 29-32 dan peta umumnya 25-59 gambar/detik, jeda rata-rata 0-11 ms. Ganti susunan dan ukuran, YouTube
 > dijeda saat ditutup, dan pengaman parkir juga lolos. Bila jendelanya tetap kecil, YouTube ditutup paksa lalu dibuka lagi; jalan cadangan ini belum pernah terpakai.
 
+> Versi 0.18 mengganti nama aplikasi menjadi **Split J5** dan ikonnya. YouTube kini bisa dibuka dan ditutup kapan saja, tanpa menunggu posisi P.
+> Mode saku diperbaiki: layar HP tetap mati setelah tombol daya ditekan dan menyala normal saat ditekan lagi.
+
 ### Setelah HP di-restart
 
-> Sudah diuji di mobil dengan restart HP sungguhan dan Android Auto kabel aktif (Galaxy S26 Ultra).
+> Sudah diuji di mobil dengan restart HP sungguhan dan Android Auto kabel aktif (HP Samsung Android 17).
 
 Lewat kabel tidak ada langkah tambahan. Untuk hotspot, restart menutup port 5555 di HP dan J5 membukanya lagi lewat kabel:
 
@@ -156,7 +158,7 @@ jadi beberapa HP bisa dipakai bergantian, satu per satu.
 Kalau gagal, ambil log dari HP:
 
 ```bash
-adb -s NAMA_HP logcat -d -s PetaJ5
+adb -s NAMA_HP logcat -d -s SplitJ5
 ```
 
 ## Keamanan

@@ -37,7 +37,7 @@ final class LinkCatcher extends IActivityController.Stub {
             String uri = links.take();
             own = uri;
             ownUntil = SystemClock.elapsedRealtime() + 5000;
-            Log.i("PetaJ5", "tautan peta diteruskan ke J5");
+            Log.i("SplitJ5", "tautan peta diteruskan ke J5");
             opener.open(uri);
         }
     }

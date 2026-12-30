@@ -56,7 +56,7 @@ import java.util.concurrent.TimeUnit;
  */
 @SuppressLint({"PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi", "DiscouragedPrivateApi"})
 public final class PhoneServer {
-    private static final String TAG = "PetaJ5", MAPS = "com.google.android.apps.maps",
+    private static final String TAG = "SplitJ5", MAPS = "com.google.android.apps.maps",
             AUTO = "com.google.android.projection.gearhead", YOUTUBE = "com.google.android.youtube";
     /** Dialog izin, masuk akun, pencarian suara, dan Gemini dipakai oleh Maps sendiri. */
     private static final List<String> ALLOWED = Arrays.asList(MAPS, "com.google.android.permissioncontroller",

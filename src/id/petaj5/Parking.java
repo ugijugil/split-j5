@@ -57,10 +57,10 @@ final class Parking {
                     if (!stopped) listener.parked();
                 } else if (System.nanoTime() - since > STALE_MS * 1_000_000L || text.length() > 10_000) break;
             }
-        } catch (Exception e) { if (!stopped) Log.w("PetaJ5", "posisi P", e); }
+        } catch (Exception e) { if (!stopped) Log.w("SplitJ5", "posisi P", e); }
         AdbClient a = adb;
         if (a != null) a.close();
         lost = true;
-        if (!stopped) { Log.i("PetaJ5", "bukan parkir: " + reason); listener.lost(reason); }
+        if (!stopped) { Log.i("SplitJ5", "bukan parkir: " + reason); listener.lost(reason); }
     }
 }

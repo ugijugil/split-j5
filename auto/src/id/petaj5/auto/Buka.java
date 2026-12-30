@@ -6,7 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
-/** Meneruskan ketukan ikon ke Peta J5, yang melepas HP untuk Android Auto. */
+/** Meneruskan ketukan ikon ke Split J5, yang melepas HP untuk Android Auto. */
 public final class Buka extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);

@@ -20,7 +20,7 @@ import java.lang.reflect.Method;
  */
 @SuppressLint({"PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi", "DiscouragedPrivateApi"})
 final class Pocket {
-    private static final String TAG = "PetaJ5";
+    private static final String TAG = "SplitJ5";
     private final PowerManager pm;
     private final PowerManager.WakeLock lock;
     private final Object power;

@@ -28,7 +28,7 @@ final class CarAudio {
             Method m = Class.forName("android.app.ActivityThread").getDeclaredMethod("initializeMainlineModules");
             m.setAccessible(true);
             m.invoke(null);
-        } catch (InvocationTargetException e) { Log.i("PetaJ5", "modul sudah siap: " + e.getCause()); }
+        } catch (InvocationTargetException e) { Log.i("SplitJ5", "modul sudah siap: " + e.getCause()); }
         Method m;
         Object arg = shell;
         try { m = BluetoothAdapter.class.getDeclaredMethod("createAdapter", Context.class); }    // Android 17
@@ -49,8 +49,8 @@ final class CarAudio {
         if (state != BluetoothProfile.STATE_DISCONNECTED || tries >= MAX_TRY) return;
         tries++;
         BluetoothDevice car = car();
-        if (car == null) { Log.i("PetaJ5", "tidak ada mobil di daftar Bluetooth"); tries = MAX_TRY; return; }
-        Log.i("PetaJ5", "menyambungkan suara ke mobil: " + BluetoothDevice.class.getMethod("connect").invoke(car));
+        if (car == null) { Log.i("SplitJ5", "tidak ada mobil di daftar Bluetooth"); tries = MAX_TRY; return; }
+        Log.i("SplitJ5", "menyambungkan suara ke mobil: " + BluetoothDevice.class.getMethod("connect").invoke(car));
     }
 
     /** Perangkat mobil yang terakhir tersambung dan sudah dipasangkan. */

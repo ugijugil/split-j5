@@ -196,7 +196,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Dibuka lagi oleh PlugReceiver atau lewat salah satu ikonnya. */
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (Intent.ACTION_MAIN.equals(i.getAction())) yieldAt = -YIELD_MS;   // pengguna membuka Peta J5 lagi
+        if (Intent.ACTION_MAIN.equals(i.getAction())) yieldAt = -YIELD_MS;   // pengguna membuka Split J5 lagi
         if (!attached(i)) return;
         if (surfaceReady && panel.getVisibility() == View.VISIBLE) { retry = 0; connect(); }
     }
@@ -205,7 +205,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** Melepas HP dan tidak merebut layar lagi selama satu menit. Benar bila HP diminta membuka Android Auto. */
     boolean giveWay() {
-        Log.i("PetaJ5", "pengguna memilih Android Auto");
+        Log.i("SplitJ5", "pengguna memilih Android Auto");
         yieldAt = SystemClock.elapsedRealtime();
         rivalAt = -60_000;
         lostAt = -60_000;
@@ -235,7 +235,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!plugged && !autoOnTop()) return;
         if (surfaceReady || returns >= MAX_RETURN || SystemClock.elapsedRealtime() - rivalAt > RIVAL_MS || !Settings.canDrawOverlays(this)) return;
         returns++;
-        Log.i("PetaJ5", "kembali ke depan setelah Android Auto, ke-" + returns);
+        Log.i("SplitJ5", "kembali ke depan setelah Android Auto, ke-" + returns);
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 

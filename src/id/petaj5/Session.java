@@ -42,7 +42,7 @@ final class Session {
         void ended(String reason, boolean portOpened);
     }
 
-    private static final String TAG = "PetaJ5", REMOTE = "/data/local/tmp/peta-j5.apk";
+    private static final String TAG = "SplitJ5", REMOTE = "/data/local/tmp/peta-j5.apk";
     private static final int PORT = 5555, DPI = 320, FPS = 60, BITRATE = 4_000_000, BITRATE_USB = 8_000_000, IDLE_MS = 6000;
 
     private final Context ctx;
