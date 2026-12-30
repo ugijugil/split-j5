@@ -1,5 +1,5 @@
 #!/bin/bash
-# Membuat peta-j5.apk langsung dengan alat Android SDK (tanpa Gradle).
+# Membuat split-j5.apk langsung dengan alat Android SDK (tanpa Gradle).
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -24,9 +24,9 @@ java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 31 --lib "
 "$BT/zipalign" -f 4 build/base.apk build/aligned.apk
 [ -f "$KEY" ] || keytool -genkeypair -keystore "$KEY" -storepass android -keypass android \
   -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=J5 Debug" 2>/dev/null
-"$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --out peta-j5.apk build/aligned.apk
-rm -f peta-j5.apk.idsig
-"$BT/apksigner" verify peta-j5.apk
+"$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --out split-j5.apk build/aligned.apk
+rm -f split-j5.apk.idsig
+"$BT/apksigner" verify split-j5.apk
 
 # Aplikasi kecil berisi ikon "Ke Android Auto"
 mkdir -p build/auto/classes
@@ -40,4 +40,4 @@ java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 31 --lib "
 "$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --out ke-android-auto.apk build/auto/aligned.apk
 rm -f ke-android-auto.apk.idsig
 "$BT/apksigner" verify ke-android-auto.apk
-rm -rf build && ls -l peta-j5.apk ke-android-auto.apk
+rm -rf build && ls -l split-j5.apk ke-android-auto.apk

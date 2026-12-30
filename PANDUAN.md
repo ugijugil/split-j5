@@ -165,8 +165,8 @@ Dari folder proyek Split J5, jalankan:
 ```
 
 > Bila belum punya repo dan tidak ingin build sendiri, unduh `split-j5-0.18.apk` dan `ke-android-auto-1.0.apk`
-> dari halaman [Rilis Split J5](https://github.com/ugijugil/split-j5/releases/latest), taruh keduanya di satu folder,
-> lalu jalankan `./pasang.sh IP_J5:5555` dari folder itu (skrip ada di repo).
+> dari halaman [Rilis Split J5](https://github.com/ugijugil/split-j5/releases/latest), taruh keduanya di folder repo
+> (ganti `split-j5.apk` dan `ke-android-auto.apk` bila perlu), lalu jalankan `./pasang.sh IP_J5:5555`.
 
 Skrip akan menanyakan:
 
@@ -196,7 +196,7 @@ Anda bisa meminta AI menjalankan langkah pemasangan untuk Anda. Caranya:
 
    ```bash
    git clone https://github.com/ugijugil/split-j5.git
-   cd peta-j5
+   cd split-j5
    ```
 
    Bila repo dipasang di tempat lain (misalnya GitLab), ganti alamat di atas dengan URL repo Anda.

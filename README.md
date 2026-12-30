@@ -29,7 +29,7 @@ dan suara Gemini terdengar dari speaker mobil.
 ## Cara kerjanya
 
 - Aplikasi hanya dipasang di J5. Di HP tidak ada aplikasi yang dipasang.
-- J5 menyambung ke HP lewat ADB, menyalin dirinya ke `/data/local/tmp/peta-j5.apk`, lalu menjalankannya sementara.
+- J5 menyambung ke HP lewat ADB, menyalin dirinya ke `/data/local/tmp/split-j5.apk`, lalu menjalankannya sementara.
 - Maps dibuka di layar virtual, jadi layar utama HP tetap bisa dipakai.
 - Aplikasi lain yang terbuka di layar peta langsung diganti kembali oleh Maps. Ini mencegah video tampil saat mobil berjalan.
 
@@ -57,7 +57,7 @@ dan suara Gemini terdengar dari speaker mobil.
 ## 2. Pasang di J5
 
 ```bash
-./pasang.sh IP_MOBIL:5555
+./pasang.sh IP_J5:5555
 ```
 
 Pakai skrip ini juga untuk memperbarui. **Jangan pakai `adb install -r`**: launcher J5 menghapus ikon aplikasi yang diperbarui
