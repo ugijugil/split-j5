@@ -1,7 +1,15 @@
 # Split J5 (prototipe)
 
+<p align="center">
+  <img src="docs/img/j5-evo-logo.png" alt="Komunitas J5 EVO" width="160">
+</p>
+
+<p align="center"><b>Aplikasi ini didedikasikan untuk Komunitas J5 EVO.</b></p>
+
 > **DWYOR (Do With Your Own Risk).** Pakai dengan risiko sendiri. Proyek komunitas, bukan resmi Jaecoo/Chery/Omoda.
 > Uji hanya saat mobil parkir, posisi P, rem parkir aktif. Garansi mobil bisa terdampak.
+>
+> **Dilarang mengkomersilkan aplikasi ini tanpa izin creator.** Aplikasi didedikasikan untuk Komunitas J5 EVO.
 
 Repo: <https://github.com/ugijugil/split-j5>
 Rilis (APK siap pasang): <https://github.com/ugijugil/split-j5/releases/latest>
@@ -193,6 +201,12 @@ adb -s NAMA_HP usb
 ```
 
 - Untuk mencabut izin J5, pilih "Cabut otorisasi USB debugging" di Opsi developer.
+
+## Lisensi dan Komunitas
+
+- Aplikasi didedikasikan untuk **Komunitas J5 EVO**.
+- **Dilarang mengkomersilkan aplikasi ini tanpa izin creator.**
+- Kode berlisensi MIT ([LICENSE](LICENSE)); lihat juga lisensi pihak ketiga di bawah.
 
 ## Lisensi pihak ketiga
 

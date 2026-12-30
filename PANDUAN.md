@@ -1,7 +1,15 @@
 # Panduan Pengguna — Split J5
 
+<p align="center">
+  <img src="docs/img/j5-evo-logo.png" alt="Komunitas J5 EVO" width="140">
+</p>
+
+<p align="center"><b>Didedikasikan untuk Komunitas J5 EVO.</b></p>
+
 > **DWYOR (Do With Your Own Risk).** Pakai dengan risiko sendiri. Proyek komunitas, bukan resmi Jaecoo/Chery/Omoda.
 > Uji hanya saat mobil parkir, posisi P, rem parkir aktif. Garansi mobil bisa terdampak.
+>
+> **Dilarang mengkomersilkan aplikasi ini tanpa izin creator.** Aplikasi didedikasikan untuk Komunitas J5 EVO.
 
 Versi dokumen: 1.0 (30 Desember 2026)
 Untuk: pemilik Jaecoo J5 EV dan pengguna umum
@@ -412,3 +420,9 @@ Sertakan merek/tipe HP, versi Android, dan versi firmware J5 saat melapor.
 - Split J5 0.18 diuji dengan HP Samsung Android 17 lewat kabel dan hotspot. Versi sebelumnya juga diuji
   dengan HP Android lain lewat kabel.
 - Untuk detail teknis, riwayat versi, dan pengembangan, lihat [README.md](README.md).
+
+## 12. Lisensi dan Komunitas
+
+- Aplikasi didedikasikan untuk **Komunitas J5 EVO**.
+- **Dilarang mengkomersilkan aplikasi ini tanpa izin creator.**
+- Kode berlisensi MIT ([LICENSE](LICENSE)).
